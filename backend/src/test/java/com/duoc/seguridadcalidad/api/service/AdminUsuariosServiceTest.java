@@ -103,7 +103,7 @@ class AdminUsuariosServiceTest {
         when(usuarios.bloquearAdministradoresActivos()).thenReturn(List.of(otro));
 
         assertThatThrownBy(() -> service.actualizar(2L,
-                new ActualizarUsuarioRequest("Otro", "otro@correo.cl", "USER", true), "admin"))
+                new ActualizarUsuarioRequest("Otro", "otro@correo.cl", "USER", true, 0L), "admin"))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Debe quedar al menos un administrador activo");
         verify(usuarios, never()).saveAndFlush(any());
@@ -115,7 +115,7 @@ class AdminUsuariosServiceTest {
         when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
         when(usuarios.findById(1L)).thenReturn(Optional.of(admin));
         assertThatThrownBy(() -> service.actualizar(1L,
-                new ActualizarUsuarioRequest("Admin", "admin@correo.cl", "ADMIN", false), "admin"))
+                new ActualizarUsuarioRequest("Admin", "admin@correo.cl", "ADMIN", false, 0L), "admin"))
                 .isInstanceOf(SolicitudInvalidaException.class);
     }
 
@@ -131,7 +131,7 @@ class AdminUsuariosServiceTest {
         when(usuarios.saveAndFlush(inactivo)).thenThrow(new DataIntegrityViolationException("correo"));
 
         assertThatThrownBy(() -> service.actualizar(3L,
-                new ActualizarUsuarioRequest("Viejo", "viejo@correo.cl", "USER", false), "admin"))
+                new ActualizarUsuarioRequest("Viejo", "viejo@correo.cl", "USER", false, 0L), "admin"))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("El correo ya está registrado en otra cuenta");
         verify(usuarios, never()).bloquearAdministradoresActivos();
@@ -141,7 +141,7 @@ class AdminUsuariosServiceTest {
     void actualizarSinAdministradorEnLaBaseDeDatos() {
         when(usuarios.findByUsername("fantasma")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.actualizar(1L,
-                new ActualizarUsuarioRequest("X", "x@correo.cl", "USER", true), "fantasma"))
+                new ActualizarUsuarioRequest("X", "x@correo.cl", "USER", true, 0L), "fantasma"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

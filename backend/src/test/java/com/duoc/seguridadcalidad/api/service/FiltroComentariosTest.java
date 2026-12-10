@@ -41,15 +41,49 @@ class FiltroComentariosTest {
         assertThat(filtro.revisar("rut 9876543-k")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("llamame al +56 9 1234 5678")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("whatsapp 912345678")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("whatsapp 9 12 34 56 78")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("fono 9.1234.5678")).contains(FiltroComentarios.MOTIVO_DATOS);
         // Un numero largo cualquiera no es un celular
         assertThat(filtro.revisar("premio de 1912345678901 puntos")).isEmpty();
     }
 
     @Test
-    void normalizaTildesNumerosYLetrasRepetidas() {
-        assertThat(FiltroComentarios.normalizar("ÁRBOL  $up3r   g4m3r!!")).isEqualTo("arbol super gameri");
+    void normalizaTildesNumerosAnchoCompletoEInvisibles() {
+        assertThat(FiltroComentarios.normalizar("ÁRBOL  $up3r   g4m3r!!")).isEqualTo("arbol super gamerii");
         assertThat(FiltroComentarios.normalizar("@7@que")).isEqualTo("ataque");
-        assertThat(FiltroComentarios.normalizar("holaaaa")).isEqualTo("hola");
+        // Letras de ancho completo, un espacio de ancho cero y letras cirilicas que imitan a las latinas
+        assertThat(FiltroComentarios.normalizar("ＩＤＩＯＴＡ")).isEqualTo("idiota");
+        assertThat(FiltroComentarios.normalizar("idi\u200Bota")).isEqualTo("idiota");
+        assertThat(FiltroComentarios.normalizar("іdіоtа")).isEqualTo("idiota");
+    }
+
+    @Test
+    void detectaInsultosConLetrasSeparadasOPalabrasPartidas() {
+        assertThat(filtro.revisar("eres un i d i o t a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un i.d.i.o.t.a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un idi.ota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("que es tupido")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un idi\u200Bota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un ＩＤＩＯＴＡ")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un іdіоtа")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("h i j o d e p u t a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+    }
+
+    @Test
+    void unaLetraDobleDelTerminoNoSeConfundeConUnaSimple() {
+        // "perra" exige dos r: "pera" es una fruta
+        assertThat(filtro.revisar("Traje peras para compartir")).isEmpty();
+        assertThat(filtro.revisar("que perraaa")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("que perrrra")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+    }
+
+    @Test
+    void armaUnPatronPorListaYLasVersionesDelTexto() {
+        assertThat(FiltroComentarios.patron(java.util.List.of(" ", "--"))).isNull();
+        assertThat(FiltroComentarios.patron(java.util.List.of("perra")).pattern()).contains("r{2,}");
+        assertThat(FiltroComentarios.versiones("a b c hola mundo"))
+                .contains("a b c hola mundo", "abc hola mundo", "holamundo");
+        assertThat(FiltroComentarios.versiones("hola")).containsExactly("hola");
     }
 
     @Test

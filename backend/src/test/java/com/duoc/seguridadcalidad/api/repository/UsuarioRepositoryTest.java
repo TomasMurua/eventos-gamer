@@ -74,7 +74,7 @@ class UsuarioRepositoryTest {
     }
 
     @Test
-    void horaDelCambioDeClaveSeGuardaSinRedondear() {
+    void horaDelCambioDeClaveSeGuardaEnSegundosEnteros() {
         Usuario cuenta = guardar("cambio-clave", "cambio@pruebas.cl", "Cambio", "USER");
         LocalDateTime cuando = LocalDateTime.of(2026, 12, 7, 10, 0, 0, 700_000_000);
         cuenta.cambiarClave("otro-hash", cuando);
@@ -82,7 +82,7 @@ class UsuarioRepositoryTest {
         em.clear();
 
         LocalDateTime guardada = usuarios.findById(cuenta.getId()).orElseThrow().getClaveCambiadaEn();
-        // Si se guardara redondeada (10:00:01), un token emitido a las 10:00:00.9 quedaria rechazado
-        assertThat(guardada).isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0, 0));
+        // La columna DATETIME no recibe fracciones que pueda redondear: queda exactamente el segundo siguiente
+        assertThat(guardada).isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0, 1));
     }
 }

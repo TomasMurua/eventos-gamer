@@ -1,14 +1,14 @@
 # Insultos y expresiones de odio que retienen un comentario para revision.
 # Una palabra o frase por linea. Se comparan sin tildes ni mayusculas, y tambien con letras
 # repetidas o cambiadas por numeros (1d10ta, idiotaaa). Una palabra tambien cubre su plural.
+# No van palabras que en un sitio de eventos tienen un uso normal: "retrasado" casi siempre significa
+# atrasado ("el torneo viene retrasado"). Esos insultos quedan para las denuncias de los usuarios.
 idiota
 imbecil
 estupido
 estupida
 tarado
 tarada
-retrasado
-retrasada
 mongolico
 mongolica
 subnormal

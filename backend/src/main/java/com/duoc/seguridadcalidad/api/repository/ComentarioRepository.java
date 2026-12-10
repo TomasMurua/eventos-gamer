@@ -47,4 +47,12 @@ public interface ComentarioRepository extends JpaRepository<Comentario, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Comentario c where c.id = :id")
     Optional<Comentario> bloquear(@Param("id") Long id);
+
+    /**
+     * Busca y bloquea en una sola lectura. Tiene que ser la primera consulta de la transaccion: asi las lecturas
+     * que vienen despues ven las denuncias que otra transaccion confirmo mientras se esperaba el bloqueo.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Comentario c where c.id = :id and c.evento.id = :eventoId")
+    Optional<Comentario> bloquearEnEvento(@Param("id") Long id, @Param("eventoId") Long eventoId);
 }

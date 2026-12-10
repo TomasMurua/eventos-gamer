@@ -32,6 +32,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -75,21 +76,17 @@ class ModeracionServiceTest {
     }
 
     void comentarioPublicado() {
-        when(comentarios.findByIdAndEventoId(10L, 1L)).thenReturn(Optional.of(comentario));
-        when(comentarios.bloquear(10L)).thenReturn(Optional.of(comentario));
+        when(comentarios.bloquearEnEvento(10L, 1L)).thenReturn(Optional.of(comentario));
     }
 
     @Test
-    void comentarioDeOtroEventoOBorradoEnMedioDa404() {
-        when(comentarios.findByIdAndEventoId(10L, 1L)).thenReturn(Optional.empty());
+    void comentarioDeOtroEventoOBorradoDa404YLaPrimeraLecturaBloquea() {
+        when(comentarios.bloquearEnEvento(10L, 1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.denunciar(1L, 10L, "lector", MotivoDenuncia.SPAM))
                 .isInstanceOf(ResponseStatusException.class);
-
-        // Se borro entre la busqueda y el bloqueo de la fila
-        when(comentarios.findByIdAndEventoId(10L, 1L)).thenReturn(Optional.of(comentario));
-        when(comentarios.bloquear(10L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.denunciar(1L, 10L, "lector", MotivoDenuncia.SPAM))
-                .isInstanceOf(ResponseStatusException.class);
+        // No hay una lectura sin bloqueo antes: con ella el conteo veria una foto vieja de las denuncias
+        verify(comentarios, never()).findByIdAndEventoId(any(), any());
+        verify(comentarios, never()).bloquear(any());
     }
 
     @Test
@@ -130,14 +127,43 @@ class ModeracionServiceTest {
         when(usuarios.findByUsername("lector")).thenReturn(Optional.of(lector));
         when(limites.intentar(eq("denuncia:lector"), eq(20), any())).thenReturn(true);
 
-        when(denuncias.countByComentarioId(10L)).thenReturn(2L);
+        when(denuncias.contarParaOcultar(eq(10L), any())).thenReturn(2L);
         assertThat(service.denunciar(1L, 10L, "lector", MotivoDenuncia.ILEGAL).comentarioOculto()).isFalse();
         assertThat(comentario.getEstado()).isEqualTo(EstadoComentario.PUBLICADO);
 
-        when(denuncias.countByComentarioId(10L)).thenReturn(3L);
+        when(denuncias.contarParaOcultar(eq(10L), any())).thenReturn(3L);
         assertThat(service.denunciar(1L, 10L, "lector", MotivoDenuncia.ILEGAL).comentarioOculto()).isTrue();
         assertThat(comentario.getEstado()).isEqualTo(EstadoComentario.PENDIENTE);
         assertThat(comentario.getMotivoRevision()).isEqualTo("Ocultado por 3 denuncias de usuarios");
+    }
+
+    @Test
+    void lasDenunciasDeCuentasNuevasNoCuentanParaOcultar() {
+        comentarioPublicado();
+        when(usuarios.findByUsername("lector")).thenReturn(Optional.of(lector));
+        when(limites.intentar(eq("denuncia:lector"), eq(20), any())).thenReturn(true);
+        // Hay 5 denuncias en total, pero solo 2 son de cuentas activas con un dia de antiguedad
+        when(denuncias.countByComentarioId(10L)).thenReturn(5L);
+        ArgumentCaptor<LocalDateTime> limite = ArgumentCaptor.forClass(LocalDateTime.class);
+        when(denuncias.contarParaOcultar(eq(10L), limite.capture())).thenReturn(2L);
+
+        assertThat(service.denunciar(1L, 10L, "lector", MotivoDenuncia.OFENSIVO).comentarioOculto()).isFalse();
+        assertThat(comentario.getEstado()).isEqualTo(EstadoComentario.PUBLICADO);
+        assertThat(limite.getValue()).isBefore(LocalDateTime.now().minusHours(23));
+    }
+
+    @Test
+    void unComentarioAprobadoNoSeVuelveAOcultarConDenunciasNuevas() {
+        comentarioPublicado();
+        comentario.aprobar(usuario(9, "admin"), LocalDateTime.now().minusHours(1));
+        when(usuarios.findByUsername("lector")).thenReturn(Optional.of(lector));
+        when(limites.intentar(eq("denuncia:lector"), eq(20), any())).thenReturn(true);
+        when(denuncias.contarParaOcultar(eq(10L), any())).thenReturn(3L);
+
+        // La denuncia se guarda y el comentario aparece en la cola de denunciados, pero sigue publicado
+        assertThat(service.denunciar(1L, 10L, "lector", MotivoDenuncia.SPAM).comentarioOculto()).isFalse();
+        assertThat(comentario.getEstado()).isEqualTo(EstadoComentario.PUBLICADO);
+        verify(denuncias).save(any());
     }
 
     @Test

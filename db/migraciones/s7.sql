@@ -21,6 +21,7 @@ END //
 DELIMITER ;
 
 CALL agregar_columna('usuarios', 'clave_cambiada_en', 'DATETIME NULL');
+CALL agregar_columna('usuarios', 'version', 'BIGINT NOT NULL DEFAULT 0');
 CALL agregar_columna('evento_comentarios', 'estado', 'VARCHAR(10) NOT NULL DEFAULT ''PUBLICADO''');
 CALL agregar_columna('evento_comentarios', 'motivo_revision', 'VARCHAR(160) NULL');
 CALL agregar_columna('evento_comentarios', 'moderado_por', 'BIGINT NULL');
@@ -50,6 +51,13 @@ SET @falta := (SELECT COUNT(*) = 0 FROM information_schema.statistics
                WHERE table_schema = 'eventos_gamer' AND table_name = 'evento_comentarios'
                  AND index_name = 'ix_comentarios_estado');
 SET @sql := IF(@falta, 'CREATE INDEX ix_comentarios_estado ON evento_comentarios (estado, creado_en)', 'SELECT 1');
+PREPARE paso FROM @sql;
+EXECUTE paso;
+DEALLOCATE PREPARE paso;
+
+SET @falta := (SELECT COUNT(*) = 0 FROM information_schema.statistics
+               WHERE table_schema = 'eventos_gamer' AND table_name = 'usuarios' AND index_name = 'ix_usuarios_rol');
+SET @sql := IF(@falta, 'CREATE INDEX ix_usuarios_rol ON usuarios (rol, activo)', 'SELECT 1');
 PREPARE paso FROM @sql;
 EXECUTE paso;
 DEALLOCATE PREPARE paso;

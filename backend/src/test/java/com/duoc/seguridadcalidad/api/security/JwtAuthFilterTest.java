@@ -11,7 +11,7 @@ import io.jsonwebtoken.Jwts;
 import jakarta.servlet.FilterChain;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -88,25 +88,28 @@ class JwtAuthFilterTest {
     void tokenEmitidoAntesDelCambioDeClaveNoSirve() throws Exception {
         Usuario ana = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
         String token = jwt.generar(ana);
-        ana.cambiarClave("otro", LocalDateTime.now().plusSeconds(2));
+        ana.cambiarClave("otro", LocalDateTime.now(ZoneOffset.UTC).plusSeconds(2));
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         assertThat(filtrar("Bearer " + token)).isNull();
     }
 
     @Test
-    void comparaLaHoraDeEmisionEnSegundos() {
+    void rechazaLosTokensEmitidosEnElMismoSegundoDelCambioDeClave() {
         Usuario u = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
         Instant cambio = Instant.parse("2026-12-07T13:00:00Z");
         Claims mismoSegundo = Jwts.claims().issuedAt(Date.from(cambio)).build();
         Claims antes = Jwts.claims().issuedAt(Date.from(cambio.minusSeconds(1))).build();
+        Claims siguiente = Jwts.claims().issuedAt(Date.from(cambio.plusSeconds(1))).build();
         Claims sinFecha = Jwts.claims().build();
 
         // Sin cambio de clave cualquier token sirve
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(sinFecha, u)).isTrue();
 
-        u.cambiarClave("hash2", LocalDateTime.ofInstant(cambio.plusMillis(400), ZoneId.systemDefault()));
-        assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(mismoSegundo, u)).isTrue();
+        u.cambiarClave("hash2", LocalDateTime.ofInstant(cambio.plusMillis(400), ZoneOffset.UTC));
+        // El token de las 13:00:00 pudo emitirse antes del cambio de las 13:00:00.4: no se puede saber, se rechaza
+        assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(mismoSegundo, u)).isFalse();
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(antes, u)).isFalse();
+        assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(siguiente, u)).isTrue();
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(sinFecha, u)).isFalse();
     }
 }

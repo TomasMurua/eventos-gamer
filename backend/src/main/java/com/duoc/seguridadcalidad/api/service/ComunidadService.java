@@ -84,15 +84,27 @@ public class ComunidadService {
         return new ComentarioDto(c.getId(), username, c.getTexto(), c.getCreadoEn(), true, c.getEstado().name(), false);
     }
 
-    /** El autor del comentario o un ADMIN (moderacion) pueden borrarlo. */
+    /**
+     * Un ADMIN puede borrar cualquier comentario. El autor solo borra los suyos que estan publicados: uno en
+     * revision o rechazado queda como registro hasta que lo decida un administrador (si no, el autor de una
+     * amenaza podria borrar la evidencia y sus denuncias).
+     */
     @Transactional
     public void eliminarComentario(Long eventoId, Long comentarioId, String username) {
         Comentario c = comentarios.findByIdAndEventoId(comentarioId, eventoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Usuario usuario = usuario(username);
-        if (!c.getUsuario().getId().equals(usuario.getId()) && !usuario.esAdmin()) {
-            log.warn("Intento de borrar comentario ajeno: comentario={} usuario={}", comentarioId, username);
-            throw new AccessDeniedException("Solo puedes borrar tus comentarios");
+        if (!usuario.esAdmin()) {
+            if (!c.esDe(usuario)) {
+                log.warn("Intento de borrar comentario ajeno: comentario={} usuario={}", comentarioId, username);
+                throw new AccessDeniedException("Solo puedes borrar tus comentarios");
+            }
+            if (c.getEstado() == EstadoComentario.RECHAZADO) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            if (c.getEstado() == EstadoComentario.PENDIENTE) {
+                throw new AccessDeniedException("Un comentario en revisión solo lo puede borrar un administrador");
+            }
         }
         comentarios.delete(c);
     }
@@ -115,7 +127,15 @@ public class ComunidadService {
         if (compartidos.existsByEventoIdAndUsuarioId(eventoId, usuario.getId())) {
             throw new ConflictoException("Ya compartiste este evento en el muro");
         }
-        Compartido c = compartidos.save(new Compartido(evento, usuario, Textos.limpiar(mensaje), LocalDateTime.now()));
+        String limpio = Textos.limpiar(mensaje);
+        // El muro sale en la portada publica y no tiene cola de revision: un mensaje que el filtro retendria
+        // no se publica
+        if (limpio != null && filtro.revisar(limpio).isPresent()) {
+            log.warn("Mensaje del muro rechazado por el filtro: evento={} usuario={}", eventoId, username);
+            throw new SolicitudInvalidaException("El mensaje no cumple las normas de la comunidad. Cámbialo o "
+                    + "comparte el evento sin mensaje.");
+        }
+        Compartido c = compartidos.save(new Compartido(evento, usuario, limpio, LocalDateTime.now()));
         return CompartidoDto.de(c);
     }
 
@@ -146,7 +166,8 @@ public class ComunidadService {
     /** Quien consulta puede borrar sus comentarios (o cualquiera, si es ADMIN) y denunciar los publicados de otros. */
     private static ComentarioDto aDto(Comentario c, Usuario quienConsulta) {
         boolean propio = c.esDe(quienConsulta);
-        boolean eliminable = propio || (quienConsulta != null && quienConsulta.esAdmin());
+        boolean eliminable = (propio && c.getEstado() == EstadoComentario.PUBLICADO)
+                || (quienConsulta != null && quienConsulta.esAdmin());
         boolean denunciable = quienConsulta != null && !propio && c.getEstado() == EstadoComentario.PUBLICADO;
         return new ComentarioDto(c.getId(), c.getUsuario().getUsername(), c.getTexto(), c.getCreadoEn(), eliminable,
                 c.getEstado().name(), denunciable);

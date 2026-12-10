@@ -50,7 +50,7 @@ public class UsuariosIniciales implements ApplicationRunner {
         if (!passwordLlam.isBlank()) {
             Usuario llam = usuarios.findByUsername("llam").orElseGet(() -> usuarios.save(
                     new Usuario("llam", "llam@eventosgamer.cl", "llam", "", "ADMIN")));
-            llam.setPasswordHash(passwordEncoder.encode(passwordLlam));
+            asignar(llam, passwordLlam);
         }
     }
 
@@ -58,6 +58,18 @@ public class UsuariosIniciales implements ApplicationRunner {
         if (password.isBlank()) {
             return;
         }
-        usuarios.findByUsername(username).ifPresent(u -> u.setPasswordHash(passwordEncoder.encode(password)));
+        usuarios.findByUsername(username).ifPresent(u -> asignar(u, password));
+    }
+
+    /**
+     * La clave del entorno solo se usa mientras nadie la haya cambiado desde el panel de administracion. Si un
+     * administrador asigno otra (por ejemplo porque la del entorno se filtro), reiniciar no la deshace.
+     */
+    private void asignar(Usuario u, String password) {
+        if (u.getClaveCambiadaEn() != null) {
+            log.info("La clave de {} se cambio desde el panel: no se usa la del entorno", u.getUsername());
+            return;
+        }
+        u.setPasswordHash(passwordEncoder.encode(password));
     }
 }

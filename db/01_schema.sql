@@ -23,13 +23,18 @@ CREATE TABLE usuarios (
     juegos_interes VARCHAR(255) NULL,
     activo         BOOLEAN      NOT NULL DEFAULT TRUE,
     creado_en      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    -- Ultimo cambio de contrasena: los tokens emitidos antes de esa hora dejan de servir
+    -- Ultimo cambio de contrasena (UTC): los tokens emitidos antes de esa hora dejan de servir
     clave_cambiada_en DATETIME  NULL,
+    -- Bloqueo optimista del panel de administracion
+    version        BIGINT       NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     CONSTRAINT uk_usuarios_username UNIQUE (username),
     CONSTRAINT uk_usuarios_email UNIQUE (email),
     CONSTRAINT ck_usuarios_rol CHECK (rol IN ('USER', 'ADMIN'))
 );
+
+-- El bloqueo de administradores activos filtra por rol y estado
+CREATE INDEX ix_usuarios_rol ON usuarios (rol, activo);
 
 CREATE TABLE eventos (
     id            BIGINT       NOT NULL AUTO_INCREMENT,

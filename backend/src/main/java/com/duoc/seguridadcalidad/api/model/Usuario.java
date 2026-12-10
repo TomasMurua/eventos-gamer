@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -45,6 +46,14 @@ public class Usuario {
     @Column(name = "clave_cambiada_en")
     private LocalDateTime claveCambiadaEn;
 
+    /**
+     * Bloqueo optimista: sube con cada cambio. El panel de administracion envia la version que vio, y si otra
+     * persona cambio la cuenta entretanto, la API responde 409 en vez de pisar ese cambio con datos viejos.
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     protected Usuario() {
     }
 
@@ -82,13 +91,15 @@ public class Usuario {
     }
 
     /**
-     * Cambia la contrasena y deja anotada la hora, para invalidar los tokens que ya estaban emitidos. La hora se
-     * guarda en segundos exactos: la columna DATETIME redondea las fracciones (10:00:00.7 queda 10:00:01) y un
-     * token emitido en ese medio segundo, con la hora de emision 10:00:00, se rechazaria aunque sea posterior.
+     * Cambia la contrasena y deja anotada la hora (en UTC, para que el cambio de horario no la vuelva ambigua),
+     * para invalidar los tokens que ya estaban emitidos. El JWT
+     * guarda la hora de emision en segundos enteros, asi que la hora del cambio se redondea al segundo siguiente:
+     * un token emitido en el mismo segundo del cambio, aunque sea antes, queda rechazado. El costo es que quien
+     * ingrese con la clave nueva en ese mismo segundo tiene que volver a ingresar.
      */
     public void cambiarClave(String nuevoHash, LocalDateTime cuando) {
         this.passwordHash = nuevoHash;
-        this.claveCambiadaEn = cuando.truncatedTo(ChronoUnit.SECONDS);
+        this.claveCambiadaEn = cuando.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1);
     }
 
     public void setNombre(String nombre) {
@@ -113,6 +124,10 @@ public class Usuario {
 
     public LocalDateTime getClaveCambiadaEn() {
         return claveCambiadaEn;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public String getRol() {

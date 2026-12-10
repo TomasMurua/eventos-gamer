@@ -134,6 +134,27 @@ class ComunidadServiceTest {
     }
 
     @Test
+    void elAutorNoBorraUnComentarioEnRevisionNiRechazado() {
+        Comentario retenido = new Comentario(evento, ana, "Amenaza retenida", LocalDateTime.now());
+        retenido.retener("Filtro automático");
+        Comentario rechazado = new Comentario(evento, ana, "Ya rechazado", LocalDateTime.now());
+        rechazado.rechazar(admin, LocalDateTime.now());
+        when(comentarios.findByIdAndEventoId(7L, 1L)).thenReturn(Optional.of(retenido));
+        when(comentarios.findByIdAndEventoId(8L, 1L)).thenReturn(Optional.of(rechazado));
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+        when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
+
+        // La evidencia queda hasta que decida un administrador
+        assertThatThrownBy(() -> service.eliminarComentario(1L, 7L, "ana")).isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("revisión");
+        assertThatThrownBy(() -> service.eliminarComentario(1L, 8L, "ana")).isInstanceOf(ResponseStatusException.class);
+        verify(comentarios, never()).delete(any());
+
+        service.eliminarComentario(1L, 7L, "admin");
+        verify(comentarios).delete(retenido);
+    }
+
+    @Test
     void valorarCreaOCambiaLaValoracion() {
         when(eventos.findById(1L)).thenReturn(Optional.of(evento));
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
@@ -162,6 +183,19 @@ class ComunidadServiceTest {
 
         when(compartidos.existsByEventoIdAndUsuarioId(1L, 1L)).thenReturn(true);
         assertThatThrownBy(() -> service.compartir(1L, "ana", "Otra vez")).isInstanceOf(ConflictoException.class);
+    }
+
+    @Test
+    void elMensajeDelMuroPasaPorElFiltro() {
+        when(eventos.findById(1L)).thenReturn(Optional.of(evento));
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+        when(compartidos.existsByEventoIdAndUsuarioId(1L, 1L)).thenReturn(false);
+
+        // El muro sale en la portada publica sin revision previa: lo que el filtro retendria no se publica
+        assertThatThrownBy(() -> service.compartir(1L, "ana", "Vayan, el organizador es un idiota"))
+                .isInstanceOf(SolicitudInvalidaException.class)
+                .hasMessageContaining("normas de la comunidad");
+        verify(compartidos, never()).save(any());
     }
 
     @Test
@@ -217,7 +251,9 @@ class ComunidadServiceTest {
         assertThat(r.comentarios().get(0).denunciable()).isTrue();
         assertThat(r.comentarios().get(0).eliminable()).isFalse();
         assertThat(r.comentarios().get(1).eliminable()).isTrue();
+        // El propio en revision no se puede denunciar ni borrar (lo decide un administrador)
         assertThat(r.comentarios().get(2).denunciable()).isFalse();
+        assertThat(r.comentarios().get(2).eliminable()).isFalse();
 
         // Un ADMIN puede borrar comentarios ajenos
         when(comentarios.visibles(eq(1L), eq(3L), anyPageable())).thenReturn(List.of(antiguo));

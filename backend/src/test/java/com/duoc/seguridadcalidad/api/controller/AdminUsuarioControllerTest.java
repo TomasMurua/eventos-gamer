@@ -7,6 +7,8 @@ import static com.duoc.seguridadcalidad.api.ApoyoPruebas.ipNueva;
 import static com.duoc.seguridadcalidad.api.ApoyoPruebas.nombreUnico;
 import static com.duoc.seguridadcalidad.api.ApoyoPruebas.token;
 import static com.duoc.seguridadcalidad.api.ApoyoPruebas.tokenAdmin;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -60,7 +62,9 @@ class AdminUsuarioControllerTest {
         return m;
     }
 
+    /** Sin version explicita se envia la actual, como hace el formulario recien abierto. */
     ResultActions actualizar(String token, long id, Map<String, Object> cuerpo) throws Exception {
+        cuerpo.putIfAbsent("version", usuarios.findById(id).map(Usuario::getVersion).orElse(0L));
         return mvc.perform(put("/api/admin/usuarios/{id}", id).header(HttpHeaders.AUTHORIZATION, token)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(cuerpo)));
     }
@@ -195,6 +199,26 @@ class AdminUsuarioControllerTest {
     }
 
     @Test
+    void unFormularioViejoNoPisaElCambioDeOtroAdministrador() throws Exception {
+        String admin = tokenAdmin(mvc, mapper);
+        Usuario cuenta = crearUsuario(usuarios, encoder, "version", "USER");
+        long vista = usuarios.findById(cuenta.getId()).orElseThrow().getVersion();
+
+        // Un administrador desactiva la cuenta
+        Map<String, Object> desactivar = cambios(cuenta.getNombre(), cuenta.getEmail(), "USER", false);
+        desactivar.put("version", vista);
+        actualizar(admin, cuenta.getId(), desactivar).andExpect(status().isOk());
+
+        // Otro, con el formulario abierto antes, cambia el nombre: su formulario dice "activa" y no puede reactivarla
+        Map<String, Object> viejo = cambios("Nombre Nuevo", cuenta.getEmail(), "USER", true);
+        viejo.put("version", vista);
+        actualizar(admin, cuenta.getId(), viejo)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value(containsString("Otra persona cambió esta cuenta")));
+        assertThat(usuarios.findById(cuenta.getId()).orElseThrow().isActivo()).isFalse();
+    }
+
+    @Test
     void noPermiteCorreoRepetidoNiDatosInvalidos() throws Exception {
         String admin = tokenAdmin(mvc, mapper);
         Usuario cuenta = crearUsuario(usuarios, encoder, "correo", "USER");
@@ -251,7 +275,8 @@ class AdminUsuarioControllerTest {
         mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, anterior))
                 .andExpect(status().isUnauthorized());
         login(cuenta.getUsername(), CLAVE).andExpect(status().isUnauthorized());
-        // Un token emitido inmediatamente despues del cambio si sirve
+        // El token emitido en el mismo segundo del cambio no sirve; desde el segundo siguiente si
+        Thread.sleep(1100);
         String nuevo = token(mvc, mapper, cuenta.getUsername(), "OtraClave2027z");
         mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, nuevo))
                 .andExpect(status().isOk())

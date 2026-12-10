@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,5 +68,22 @@ class UsuariosInicialesTest {
 
         assertThat(llam.getPasswordHash()).isEqualTo("nuevo");
         verify(usuarios, never()).save(any());
+    }
+
+    @Test
+    void noDeshaceUnaClaveCambiadaDesdeElPanel() {
+        Usuario admin = usuario("admin", "ADMIN");
+        Usuario llam = usuario("llam", "ADMIN");
+        // Un administrador les asigno otra clave porque la del entorno se filtro
+        admin.cambiarClave("hash-del-panel", LocalDateTime.now(ZoneOffset.UTC));
+        llam.cambiarClave("hash-del-panel-llam", LocalDateTime.now(ZoneOffset.UTC));
+        when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(usuarios.findByUsername("llam")).thenReturn(Optional.of(llam));
+
+        new UsuariosIniciales(usuarios, encoder, "", "ClaveAdmin1", "ClaveLlam1").run(null);
+
+        assertThat(admin.getPasswordHash()).isEqualTo("hash-del-panel");
+        assertThat(llam.getPasswordHash()).isEqualTo("hash-del-panel-llam");
+        verify(encoder, never()).encode(any());
     }
 }

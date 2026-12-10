@@ -13,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.duoc.seguridadcalidad.api.ScriptsBaseDeDatos;
+import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
+import java.time.LocalDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -48,8 +51,18 @@ class ModeracionControllerTest {
     @Autowired
     PasswordEncoder encoder;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     String usuarioNuevo(String prefijo) throws Exception {
         return token(mvc, mapper, crearUsuario(usuarios, encoder, prefijo, "USER").getUsername(), CLAVE);
+    }
+
+    /** Cuenta creada hace una semana: sus denuncias cuentan para ocultar un comentario. */
+    String usuarioAntiguo(String prefijo) throws Exception {
+        Usuario cuenta = crearUsuario(usuarios, encoder, prefijo, "USER");
+        jdbc.update("UPDATE usuarios SET creado_en = ? WHERE id = ?", LocalDateTime.now().minusWeeks(1), cuenta.getId());
+        return token(mvc, mapper, cuenta.getUsername(), CLAVE);
     }
 
     long comentar(String token, String texto, String estadoEsperado) throws Exception {
@@ -74,9 +87,9 @@ class ModeracionControllerTest {
     @Test
     void tresDenunciasOcultanElComentarioYElAdminLoAprueba() throws Exception {
         String autor = usuarioNuevo("autor");
-        String uno = usuarioNuevo("denuncia");
-        String dos = usuarioNuevo("denuncia");
-        String tres = usuarioNuevo("denuncia");
+        String uno = usuarioAntiguo("denuncia");
+        String dos = usuarioAntiguo("denuncia");
+        String tres = usuarioAntiguo("denuncia");
         String admin = tokenAdmin(mvc, mapper);
         long id = comentar(autor, "Buen evento, nos vemos en la fila de inscripcion", "PUBLICADO");
 
@@ -102,6 +115,9 @@ class ModeracionControllerTest {
                 .andExpect(jsonPath("$.comentarios[?(@.id == " + id + ")].totalDenuncias").value(2))
                 .andExpect(jsonPath("$.comentarios[?(@.id == " + id + ")].denuncias.OFENSIVO").value(1));
 
+        // Una cuenta recien creada puede denunciar, pero su denuncia no cuenta para ocultar
+        denunciar(usuarioNuevo("recien"), id, "SPAM").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.comentarioOculto").value(false));
         denunciar(tres, id, "OFENSIVO").andExpect(status().isCreated()).andExpect(jsonPath("$.comentarioOculto").value(true));
         // Oculto: ya no se puede denunciar y los demas no lo ven
         denunciar(usuarioNuevo("tarde"), id, "OFENSIVO").andExpect(status().isNotFound());

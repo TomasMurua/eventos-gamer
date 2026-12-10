@@ -19,5 +19,9 @@ public record ActualizarUsuarioRequest(
         String rol,
 
         @NotNull
-        Boolean activo) {
+        Boolean activo,
+
+        /** Version de la cuenta que vio el administrador al abrir el formulario (bloqueo optimista). */
+        @NotNull
+        Long version) {
 }

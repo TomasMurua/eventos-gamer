@@ -42,6 +42,11 @@ public class ModeracionService {
     static final int DENUNCIAS_PARA_OCULTAR = 3;
     /** Maximo de denuncias por usuario por hora, para que nadie use las denuncias para ocultar todo. */
     static final int DENUNCIAS_POR_HORA = 20;
+    /**
+     * Antiguedad minima de una cuenta para que su denuncia cuente al ocultar un comentario: si no, bastaria con
+     * registrar tres cuentas nuevas para esconder cualquier comentario.
+     */
+    static final Duration ANTIGUEDAD_PARA_OCULTAR = Duration.ofDays(1);
     /** La cola muestra hasta esta cantidad de comentarios por vista. */
     static final int TAMANO_COLA = 100;
 
@@ -63,14 +68,14 @@ public class ModeracionService {
 
     /**
      * Registra la denuncia de un usuario. No se puede denunciar un comentario propio ni dos veces el mismo.
-     * Al llegar a DENUNCIAS_PARA_OCULTAR el comentario pasa a revision y deja de mostrarse.
+     * Al llegar a DENUNCIAS_PARA_OCULTAR denuncias de cuentas activas con un dia de antiguedad, el comentario
+     * pasa a revision y deja de mostrarse. Si un administrador ya lo aprobo, las denuncias nuevas solo lo
+     * devuelven a la cola de denunciados: no lo ocultan otra vez.
      */
     @Transactional
     public DenunciaRespuesta denunciar(Long eventoId, Long comentarioId, String username, MotivoDenuncia motivo) {
-        comentarios.findByIdAndEventoId(comentarioId, eventoId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        // Bloqueo de la fila: dos denuncias simultaneas del mismo comentario se cuentan de a una
-        Comentario c = comentarios.bloquear(comentarioId)
+        // Primera lectura con bloqueo de la fila: dos denuncias simultaneas del mismo comentario se cuentan de a una
+        Comentario c = comentarios.bloquearEnEvento(comentarioId, eventoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (c.getEstado() != EstadoComentario.PUBLICADO) {
             // Los comentarios en revision o rechazados no se muestran a otros usuarios
@@ -87,13 +92,15 @@ public class ModeracionService {
             log.warn("Limite de denuncias alcanzado: usuario={}", username);
             throw new DemasiadasSolicitudesException("Hiciste muchas denuncias en poco tiempo. Intenta más tarde.");
         }
-        denuncias.save(new Denuncia(c, usuario, motivo, LocalDateTime.now()));
+        LocalDateTime ahora = LocalDateTime.now();
+        denuncias.save(new Denuncia(c, usuario, motivo, ahora));
         long total = denuncias.countByComentarioId(comentarioId);
-        log.info("Comentario denunciado: comentario={} usuario={} motivo={} total={}", comentarioId, username,
-                motivo, total);
-        if (total >= DENUNCIAS_PARA_OCULTAR) {
-            c.retener("Ocultado por " + total + " denuncias de usuarios");
-            log.warn("Comentario ocultado por denuncias: comentario={} total={}", comentarioId, total);
+        long validas = denuncias.contarParaOcultar(comentarioId, ahora.minus(ANTIGUEDAD_PARA_OCULTAR));
+        log.info("Comentario denunciado: comentario={} usuario={} motivo={} total={} validas={}", comentarioId,
+                username, motivo, total, validas);
+        if (c.getModeradoEn() == null && validas >= DENUNCIAS_PARA_OCULTAR) {
+            c.retener("Ocultado por " + validas + " denuncias de usuarios");
+            log.warn("Comentario ocultado por denuncias: comentario={} validas={}", comentarioId, validas);
             return new DenunciaRespuesta(true);
         }
         return new DenunciaRespuesta(false);

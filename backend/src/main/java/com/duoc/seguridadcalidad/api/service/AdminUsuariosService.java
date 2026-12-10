@@ -8,6 +8,7 @@ import com.duoc.seguridadcalidad.api.error.SolicitudInvalidaException;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,8 @@ public class AdminUsuariosService {
 
     private static final Logger log = LoggerFactory.getLogger("seguridad");
     static final String ROL_ADMIN = "ADMIN";
+    static final String CAMBIADA_POR_OTRO =
+            "Otra persona cambió esta cuenta mientras la editabas. Revisa los datos actuales y vuelve a guardar.";
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
@@ -75,12 +79,16 @@ public class AdminUsuariosService {
 
     /**
      * Cambia nombre, correo, rol y estado. Un administrador no puede quitarse el rol ni desactivarse a si mismo,
-     * y siempre debe quedar al menos un administrador activo.
+     * y siempre debe quedar al menos un administrador activo. Si la cuenta cambio desde que el administrador la
+     * abrio (otra version), responde 409: asi un formulario viejo no reactiva una cuenta que otro desactivo.
      */
     @Transactional
     public UsuarioAdminDto actualizar(Long id, ActualizarUsuarioRequest r, String adminUsername) {
         Usuario admin = usuarios.findByUsername(adminUsername).orElseThrow(() -> new AccessDeniedException("sin usuario"));
         Usuario cuenta = buscar(id);
+        if (cuenta.getVersion() != r.version()) {
+            throw new ConflictoException(CAMBIADA_POR_OTRO);
+        }
         String email = normalizarCorreo(r.email());
         boolean activo = r.activo();
         boolean quitaAdministrador = cuenta.esAdmin() && cuenta.isActivo() && (!ROL_ADMIN.equals(r.rol()) || !activo);
@@ -116,6 +124,8 @@ public class AdminUsuariosService {
         cuenta.setActivo(activo);
         try {
             usuarios.saveAndFlush(cuenta);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new ConflictoException(CAMBIADA_POR_OTRO);
         } catch (DataIntegrityViolationException e) {
             throw new ConflictoException("El correo ya está registrado en otra cuenta");
         }
@@ -129,7 +139,7 @@ public class AdminUsuariosService {
     public void cambiarClave(Long id, String password, String adminUsername) {
         Usuario cuenta = buscar(id);
         RegistroService.validarClave(password, cuenta.getUsername(), cuenta.getEmail());
-        cuenta.cambiarClave(passwordEncoder.encode(password), LocalDateTime.now());
+        cuenta.cambiarClave(passwordEncoder.encode(password), LocalDateTime.now(ZoneOffset.UTC));
         log.info("Contrasena cambiada por administrador: admin={} cuenta={}", adminUsername, cuenta.getUsername());
     }
 

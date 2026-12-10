@@ -36,11 +36,10 @@ class UsuarioTest {
     }
 
     @Test
-    void cambiarClaveGuardaLaHoraEnSegundosExactos() {
+    void cambiarClaveGuardaLaHoraRedondeadaAlSegundoSiguiente() {
         Usuario u = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
-        u.cambiarClave("nuevo", LocalDateTime.of(2026, 12, 7, 10, 0, 0, 900_000_000));
+        u.cambiarClave("nuevo", LocalDateTime.of(2026, 12, 7, 10, 0, 0, 100_000_000));
         assertThat(u.getPasswordHash()).isEqualTo("nuevo");
-        // La columna DATETIME redondearia la fraccion al segundo siguiente
-        assertThat(u.getClaveCambiadaEn()).isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0, 0));
+        assertThat(u.getClaveCambiadaEn()).isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0, 1));
     }
 }

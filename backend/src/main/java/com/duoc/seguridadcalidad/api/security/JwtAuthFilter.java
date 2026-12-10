@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
@@ -66,14 +66,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 });
     }
 
-    /** El JWT guarda la hora de emision en segundos: se compara con el cambio de clave sin los milisegundos. */
+    /**
+     * El token sirve si se emitio desde la hora anotada del cambio de clave (UTC), que ya viene redondeada al
+     * segundo siguiente (ver {@link Usuario#cambiarClave}).
+     */
     static boolean emitidoDespuesDelCambioDeClave(Claims claims, Usuario usuario) {
         if (usuario.getClaveCambiadaEn() == null) {
             return true;
         }
         Date emitido = claims.getIssuedAt();
-        Instant cambio = usuario.getClaveCambiadaEn().atZone(ZoneId.systemDefault()).toInstant()
-                .truncatedTo(ChronoUnit.SECONDS);
+        Instant cambio = usuario.getClaveCambiadaEn().toInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
         return emitido != null && !emitido.toInstant().isBefore(cambio);
     }
 }
