@@ -183,7 +183,7 @@ cd frontend && ./mvnw verify
 - **Sesgos y etica.** `SesgosYEticaTest` comprueba que el filtro no retiene comentarios que nombran un genero,
   una orientacion sexual, un pueblo originario, una nacionalidad, una discapacidad, una religion o una edad, que
   decide lo mismo con mayusculas, tildes o numeros, y que trata igual a usuarios y administradores. Tambien
-  revisa que el panel nunca muestre la contrasena. Junto con `RegistroFormTest`, acepta nombres con tildes, ñ,
+  revisa que el panel nunca muestre la contrasena y que la cola de moderacion no diga quien denuncio. Junto con `RegistroFormTest`, acepta nombres con tildes, ñ,
   apellidos mapuche, guiones o letras de otros alfabetos.
 
 ## Despliegue en la maquina virtual
