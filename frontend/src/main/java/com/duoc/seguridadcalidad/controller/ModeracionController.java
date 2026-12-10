@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -25,6 +26,7 @@ public class ModeracionController {
     static final String PENDIENTES = "PENDIENTES";
     private static final Set<String> VISTAS = Set.of(PENDIENTES, "DENUNCIADOS", "RECHAZADOS");
     private static final String AVISO = "aviso";
+    static final String YA_NO_ESTA = "Ese comentario ya no está en la cola: otro administrador lo revisó o lo eliminó.";
     /** Nombre corto de cada motivo de denuncia para la cola. */
     static final Map<String, String> MOTIVOS = Map.of("OFENSIVO", "Ofensivo", "ILEGAL", "Ilegal", "SPAM", "Spam",
             "OTRO", "Otro");
@@ -48,24 +50,35 @@ public class ModeracionController {
     @PostMapping("/{id}/aprobar")
     public String aprobar(@PathVariable Long id, @RequestParam(defaultValue = PENDIENTES) String vista,
                           @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
-        backend.moderar(id, "aprobar", sesion.token());
-        redirect.addFlashAttribute(AVISO, "Comentario aprobado: ya se muestra en el evento.");
-        return volver(vista);
+        return moderar(id, "aprobar", "Comentario aprobado: ya se muestra en el evento.", vista, sesion, redirect);
     }
 
     @PostMapping("/{id}/rechazar")
     public String rechazar(@PathVariable Long id, @RequestParam(defaultValue = PENDIENTES) String vista,
                            @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
-        backend.moderar(id, "rechazar", sesion.token());
-        redirect.addFlashAttribute(AVISO, "Comentario rechazado: ya no se muestra en el evento.");
-        return volver(vista);
+        return moderar(id, "rechazar", "Comentario rechazado: ya no se muestra en el evento.", vista, sesion,
+                redirect);
     }
 
     @PostMapping("/{id}/eliminar")
     public String eliminar(@PathVariable Long id, @RequestParam(defaultValue = PENDIENTES) String vista,
                            @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
-        backend.eliminarComentarioModerado(id, sesion.token());
-        redirect.addFlashAttribute(AVISO, "Comentario eliminado.");
+        return moderar(id, "eliminar", "Comentario eliminado.", vista, sesion, redirect);
+    }
+
+    /** Si otro administrador ya lo resolvio o lo elimino, se avisa en la cola en vez de mostrar un error. */
+    private String moderar(Long id, String accion, String aviso, String vista, SesionUsuario sesion,
+                           RedirectAttributes redirect) {
+        try {
+            if ("eliminar".equals(accion)) {
+                backend.eliminarComentarioModerado(id, sesion.token());
+            } else {
+                backend.moderar(id, accion, sesion.token());
+            }
+            redirect.addFlashAttribute(AVISO, aviso);
+        } catch (HttpClientErrorException.NotFound e) {
+            redirect.addFlashAttribute("error", YA_NO_ESTA);
+        }
         return volver(vista);
     }
 

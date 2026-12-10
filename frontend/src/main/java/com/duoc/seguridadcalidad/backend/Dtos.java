@@ -90,8 +90,9 @@ public final class Dtos {
     }
 
     /** Cuenta vista desde el panel de administracion. */
+    /** Cuenta vista desde el panel. {@code version} cambia con cada edicion y evita pisar cambios ajenos. */
     public record UsuarioAdmin(Long id, String username, String email, String nombre, String rol, boolean activo,
-                               LocalDateTime creadoEn) {
+                               LocalDateTime creadoEn, long version) {
 
         public boolean admin() {
             return "ADMIN".equals(rol);

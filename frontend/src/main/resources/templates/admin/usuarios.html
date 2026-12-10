@@ -53,6 +53,8 @@
                     <a th:href="@{/admin/usuarios/{id}(id=${u.id()})}">Editar</a>
                     <form th:unless="${#authentication.name == u.username()}" method="post" class="form-en-linea"
                           th:action="@{/admin/usuarios/{id}/estado(id=${u.id()})}">
+                        <input type="hidden" name="activo" th:value="${!u.activo()}">
+                        <input type="hidden" name="version" th:value="${u.version()}">
                         <button type="submit" class="boton-texto" th:classappend="${!u.activo()} ? 'boton-texto-ok'"
                                 th:text="${u.activo()} ? 'Desactivar' : 'Activar'">Desactivar</button>
                     </form>

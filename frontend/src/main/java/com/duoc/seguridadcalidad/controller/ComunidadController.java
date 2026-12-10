@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -105,6 +106,9 @@ public class ComunidadController {
                     : "Gracias por avisar. Un administrador revisará el comentario.");
         } catch (RechazoBackendException e) {
             redirect.addFlashAttribute(ERROR, e.getMessage());
+        } catch (HttpClientErrorException.NotFound e) {
+            // Otro usuario lo oculto o el autor lo borro mientras se elegia el motivo
+            redirect.addFlashAttribute(ERROR, "Ese comentario ya no está disponible.");
         }
         return volver(id, "comentarios");
     }

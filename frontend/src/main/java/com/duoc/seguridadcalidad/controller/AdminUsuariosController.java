@@ -9,6 +9,7 @@ import com.duoc.seguridadcalidad.controller.form.UsuarioNuevoForm;
 import com.duoc.seguridadcalidad.security.SesionUsuario;
 import jakarta.validation.Valid;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,6 +36,7 @@ public class AdminUsuariosController {
     private static final String ERROR_GENERAL = "errorGeneral";
     private static final String VISTA_EDITAR = "admin/usuario-editar";
     private static final String VISTA_NUEVO = "admin/usuario-nuevo";
+    private static final String REDIRECT_LISTADO = "redirect:/admin/usuarios";
 
     private final BackendClient backend;
 
@@ -67,7 +69,7 @@ public class AdminUsuariosController {
             try {
                 UsuarioAdmin creado = backend.crearUsuario(form.paraApi(), sesion.token());
                 redirect.addFlashAttribute(AVISO, "Se creó la cuenta @" + creado.username() + ".");
-                return "redirect:/admin/usuarios";
+                return REDIRECT_LISTADO;
             } catch (RechazoBackendException e) {
                 rechazos(e, resultado, CAMPOS_NUEVO, model);
             }
@@ -90,6 +92,7 @@ public class AdminUsuariosController {
     public String actualizar(@PathVariable Long id, @Valid @ModelAttribute("form") UsuarioEdicionForm form,
                              BindingResult resultado, @AuthenticationPrincipal SesionUsuario sesion, Model model,
                              RedirectAttributes redirect) {
+        boolean conflicto = false;
         if (!resultado.hasErrors()) {
             try {
                 UsuarioAdmin cuenta = backend.actualizarUsuario(id, form.paraApi(), sesion.token());
@@ -97,9 +100,15 @@ public class AdminUsuariosController {
                 return "redirect:/admin/usuarios/" + id;
             } catch (RechazoBackendException e) {
                 rechazos(e, resultado, CAMPOS_EDICION, model);
+                conflicto = e.getStatus() == HttpStatus.CONFLICT.value();
             }
         }
-        model.addAttribute("cuenta", backend.usuario(id, sesion.token()));
+        UsuarioAdmin actual = backend.usuario(id, sesion.token());
+        if (conflicto) {
+            // La ficha muestra los datos actuales; si el administrador vuelve a guardar, lo hace sabiendo del cambio
+            form.setVersion(actual.version());
+        }
+        model.addAttribute("cuenta", actual);
         model.addAttribute("clave", new CambioClaveForm());
         return VISTA_EDITAR;
     }
@@ -132,21 +141,31 @@ public class AdminUsuariosController {
         return VISTA_EDITAR;
     }
 
-    /** Activa o desactiva la cuenta desde el listado, sin cambiar sus otros datos. */
+    /**
+     * Activa o desactiva la cuenta desde el listado, sin cambiar sus otros datos. El boton envia el estado que
+     * quiere dejar y la version que se vio en el listado: un doble clic no deshace la accion y un listado viejo
+     * no pisa lo que otro administrador cambio despues.
+     */
     @PostMapping("/{id}/estado")
-    public String cambiarEstado(@PathVariable Long id, @AuthenticationPrincipal SesionUsuario sesion,
-                                RedirectAttributes redirect) {
+    public String cambiarEstado(@PathVariable Long id, @RequestParam boolean activo, @RequestParam long version,
+                                @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
         UsuarioAdmin cuenta = backend.usuario(id, sesion.token());
+        if (cuenta.activo() == activo) {
+            redirect.addFlashAttribute(AVISO, "La cuenta @" + cuenta.username()
+                    + (activo ? " ya estaba activa." : " ya estaba desactivada."));
+            return REDIRECT_LISTADO;
+        }
         UsuarioEdicionForm form = UsuarioEdicionForm.de(cuenta);
-        form.setActivo(!cuenta.activo());
+        form.setActivo(activo);
+        form.setVersion(version);
         try {
             backend.actualizarUsuario(id, form.paraApi(), sesion.token());
-            redirect.addFlashAttribute(AVISO, (cuenta.activo() ? "Se desactivó" : "Se activó")
+            redirect.addFlashAttribute(AVISO, (activo ? "Se activó" : "Se desactivó")
                     + " la cuenta @" + cuenta.username() + ".");
         } catch (RechazoBackendException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/admin/usuarios";
+        return REDIRECT_LISTADO;
     }
 
     private static void rechazos(RechazoBackendException e, BindingResult resultado, Set<String> campos, Model model) {

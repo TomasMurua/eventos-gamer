@@ -27,12 +27,16 @@ public class UsuarioEdicionForm {
 
     private boolean activo;
 
+    /** Version de la cuenta cuando se abrio el formulario: si otra persona la cambio despues, la API responde 409. */
+    private long version;
+
     public static UsuarioEdicionForm de(UsuarioAdmin u) {
         UsuarioEdicionForm f = new UsuarioEdicionForm();
         f.nombre = u.nombre();
         f.email = u.email();
         f.rol = u.rol();
         f.activo = u.activo();
+        f.version = u.version();
         return f;
     }
 
@@ -42,6 +46,7 @@ public class UsuarioEdicionForm {
         datos.put("email", email);
         datos.put("rol", rol);
         datos.put("activo", activo);
+        datos.put("version", version);
         return datos;
     }
 
@@ -75,5 +80,13 @@ public class UsuarioEdicionForm {
 
     public void setActivo(boolean activo) {
         this.activo = activo;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public void setVersion(long version) {
+        this.version = version;
     }
 }
