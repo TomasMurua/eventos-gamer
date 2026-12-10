@@ -5,11 +5,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.duoc.seguridadcalidad.api.dto.ComentarioModeracion;
 import com.duoc.seguridadcalidad.api.dto.EventoDetalle.ComentarioDto;
 import com.duoc.seguridadcalidad.api.dto.NuevoUsuarioRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroRequest;
 import com.duoc.seguridadcalidad.api.dto.UsuarioAdminDto;
+import com.duoc.seguridadcalidad.api.model.Comentario;
+import com.duoc.seguridadcalidad.api.model.Denuncia;
 import com.duoc.seguridadcalidad.api.model.Evento;
+import com.duoc.seguridadcalidad.api.model.MotivoDenuncia;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.ComentarioRepository;
 import com.duoc.seguridadcalidad.api.repository.CompartidoRepository;
@@ -23,7 +27,9 @@ import com.duoc.seguridadcalidad.api.service.FiltroComentarios;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.lang.reflect.RecordComponent;
+import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -129,6 +135,23 @@ class SesgosYEticaTest {
                 .noneMatch(c -> c.toLowerCase().contains("password") || c.toLowerCase().contains("hash")
                         || c.toLowerCase().contains("clave"));
         assertThat(vista.toString()).doesNotContain("hashSecretoDePrueba");
+    }
+
+    /** La cola de moderacion cuenta las denuncias por motivo, pero no dice quien denuncio: asi se evitan represalias. */
+    @Test
+    void laColaDeModeracionNoMuestraQuienDenuncio() {
+        Evento evento = mock(Evento.class);
+        when(evento.getNombre()).thenReturn("Copa Valparaíso");
+        Comentario comentario = new Comentario(evento, cuenta(1, "ana", "USER"), "Nos vemos en la final",
+                LocalDateTime.now());
+        Usuario denunciante = cuenta(2, "diego", "USER");
+
+        ComentarioModeracion vista = ComentarioModeracion.de(comentario,
+                List.of(new Denuncia(comentario, denunciante, MotivoDenuncia.OFENSIVO, LocalDateTime.now())));
+
+        assertThat(vista.totalDenuncias()).isEqualTo(1);
+        assertThat(vista.denuncias()).containsEntry(MotivoDenuncia.OFENSIVO, 1L);
+        assertThat(vista.toString()).doesNotContain("diego");
     }
 
     private static Usuario cuenta(long id, String username, String rol) {
