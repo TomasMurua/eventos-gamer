@@ -36,9 +36,9 @@ public class FiltroComentarios {
      * (9-12-2026), una lista de dias con guiones (9-10-11-12-13) o un monto ($900.000.000) no cuentan. Los pares
      * solo se aceptan con espacio o punto; "9 10 11 12 13" se lee igual que un celular y queda en revision.
      */
-    private static final Pattern TELEFONO = Pattern.compile("(?<![\\d$.,:/-])(?:\\+?56[\\s.-]?)?9(?:\\d{8}"
+    private static final Pattern TELEFONO = Pattern.compile("(?<![\\d$])(?<!\\d[.,:/-])(?:\\+?56[\\s.-]?)?9(?:\\d{8}"
             + "|\\d{4}[\\s.-]\\d{4}|([\\s.-])\\d{4}\\1\\d{4}|([\\s.])\\d{2}\\2\\d{2}\\2\\d{2}\\2\\d{2})"
-            + "(?!\\d|[\\s.,:/-]\\d)");
+            + "(?!\\d|[.,:/-]\\d)");
     /** Tildes y otras marcas que quedan sueltas al descomponer (NFKD), y caracteres invisibles (ancho cero). */
     private static final Pattern MARCAS_E_INVISIBLES = Pattern.compile("[\\p{M}\\p{Cf}]");
     private static final Pattern NO_LETRAS = Pattern.compile("[^a-z]+");

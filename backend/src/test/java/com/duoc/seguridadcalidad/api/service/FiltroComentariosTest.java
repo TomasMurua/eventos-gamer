@@ -45,6 +45,11 @@ class FiltroComentariosTest {
         assertThat(filtro.revisar("fono 9.1234.5678")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("fono 98765-4321")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("tel:+56987654321")).contains(FiltroComentarios.MOTIVO_DATOS);
+        // Pegado a una palabra con dos puntos, guion o punto
+        assertThat(filtro.revisar("wsp:912345678")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("fono-912345678")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("nro.912345678")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("llama al 9 8765 4321 2 veces")).contains(FiltroComentarios.MOTIVO_DATOS);
         // Un numero largo cualquiera no es un celular
         assertThat(filtro.revisar("premio de 1912345678901 puntos")).isEmpty();
     }
