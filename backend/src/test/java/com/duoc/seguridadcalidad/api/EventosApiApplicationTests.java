@@ -1,9 +1,12 @@
 package com.duoc.seguridadcalidad.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import com.duoc.seguridadcalidad.api.controller.AuthController;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.springframework.boot.SpringApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,5 +28,15 @@ class EventosApiApplicationTests {
         assertThat(contexto.getBean(AuthController.class)).isNotNull();
         // Sin el usuario en memoria que Spring Boot crea por defecto
         assertThat(contexto.getBeanNamesForType(UserDetailsService.class)).isEmpty();
+    }
+
+    @Test
+    void mainArrancaSpringConEstaClaseYLosArgumentos() {
+        String[] args = {"--server.port=0"};
+        // SpringApplication.run queda simulado: la prueba revisa que main lo llame, sin levantar otro servidor
+        try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
+            EventosApiApplication.main(args);
+            spring.verify(() -> SpringApplication.run(EventosApiApplication.class, args));
+        }
     }
 }

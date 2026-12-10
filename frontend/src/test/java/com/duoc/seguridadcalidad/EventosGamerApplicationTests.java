@@ -1,12 +1,15 @@
 package com.duoc.seguridadcalidad;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import com.duoc.seguridadcalidad.backend.BackendClient;
 import com.duoc.seguridadcalidad.controller.HomeController;
 import com.duoc.seguridadcalidad.security.CustomAuthenticationProvider;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.springframework.boot.SpringApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,5 +40,15 @@ class EventosGamerApplicationTests {
         assertThat(contexto.getBeanNamesForType(UserDetailsService.class)).isEmpty();
         assertThat(contexto.getBean(LocaleResolver.class).resolveLocale(new MockHttpServletRequest()))
                 .isEqualTo(Locale.forLanguageTag("es-CL"));
+    }
+
+    @Test
+    void mainArrancaSpringConEstaClaseYLosArgumentos() {
+        String[] args = {"--server.port=0"};
+        // SpringApplication.run queda simulado: la prueba revisa que main lo llame, sin levantar otro servidor
+        try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
+            EventosGamerApplication.main(args);
+            spring.verify(() -> SpringApplication.run(EventosGamerApplication.class, args));
+        }
     }
 }
