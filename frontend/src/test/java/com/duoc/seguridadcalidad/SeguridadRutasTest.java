@@ -63,7 +63,8 @@ class SeguridadRutasTest {
             "Asociación Gamer Chile", "Tres pabellones", "Mayores de 12 años", "Entradas en boletería", 4000, 980,
             List.of(new Foto("/img/eventos/evento-1-a.svg", "Pabellón principal")), null, false, List.of(),
             new Comunidad(4.5, 2, null, List.of(new Comentario(7L, "diego",
-                    "<img src=x onerror=alert(1)> ¿Hay free play?", LocalDateTime.of(2026, 11, 3, 21, 14), false)), 1));
+                    "<img src=x onerror=alert(1)> ¿Hay free play?", LocalDateTime.of(2026, 11, 3, 21, 14), false,
+                    "PUBLICADO", true)), 1));
 
     /** Evento publicado por ana: ella lo puede editar y ya tiene un video. */
     static final EventoDetalle PROPIO = new EventoDetalle(2L, "Copa Valparaíso", "Street Fighter 6", "Torneo",

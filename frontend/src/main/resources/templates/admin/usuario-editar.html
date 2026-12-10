@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Editar cuenta')}">
+    <title>Editar cuenta | Los juegos como son</title>
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+
+<main class="contenedor hoja-contenedor">
+    <a class="volver" th:href="@{/admin/usuarios}">Volver a usuarios</a>
+    <div th:replace="~{fragments :: mensajes}"></div>
+    <section class="hoja">
+        <h1 class="titulo-pagina" th:text="${'@' + cuenta.username()}">@ana</h1>
+        <dl class="datos">
+            <dt>Estado</dt>
+            <dd th:text="${cuenta.activo()} ? 'Activa' : 'Desactivada'">Activa</dd>
+            <dt>Creada</dt>
+            <dd th:text="${cuenta.creadoEn() == null} ? '-' : ${#temporals.format(cuenta.creadoEn(), 'd ''de'' MMMM ''de'' yyyy')}">1 de octubre de 2026</dd>
+        </dl>
+
+        <p th:if="${errorGeneral}" class="aviso aviso-error" role="alert" th:text="${errorGeneral}">Error</p>
+
+        <form th:action="@{/admin/usuarios/{id}(id=${cuenta.id()})}" th:object="${form}" method="post" class="formulario" novalidate>
+            <div class="campo" th:classappend="${#fields.hasErrors('nombre')} ? 'con-error'">
+                <label for="nombre">Nombre completo</label>
+                <input id="nombre" type="text" th:field="*{nombre}" maxlength="80" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('email')} ? 'con-error'">
+                <label for="email">Correo</label>
+                <input id="email" type="email" th:field="*{email}" maxlength="120" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('rol')} ? 'con-error'">
+                <label for="rol">Rol</label>
+                <select id="rol" th:field="*{rol}">
+                    <option value="USER">Usuario</option>
+                    <option value="ADMIN">Administrador</option>
+                </select>
+                <p class="error-campo" th:if="${#fields.hasErrors('rol')}" th:errors="*{rol}">Error</p>
+            </div>
+            <div class="campo">
+                <label for="activo">Estado de la cuenta</label>
+                <select id="activo" th:field="*{activo}">
+                    <option value="true">Activa</option>
+                    <option value="false">Desactivada</option>
+                </select>
+                <p class="ayuda">Una cuenta desactivada no puede ingresar y su sesión abierta deja de funcionar.
+                    Sus eventos y comentarios se conservan.</p>
+            </div>
+            <button type="submit" class="boton">Guardar cambios</button>
+        </form>
+    </section>
+
+    <section class="hoja hoja-separada" aria-labelledby="titulo-clave">
+        <h2 id="titulo-clave" class="subtitulo-hoja">Asignar contraseña nueva</h2>
+        <p class="hoja-bajada">Úsalo si la persona olvidó su contraseña. Sus sesiones abiertas se cerrarán.</p>
+        <p th:if="${errorClave}" class="aviso aviso-error" role="alert" th:text="${errorClave}">Error</p>
+        <form th:action="@{/admin/usuarios/{id}/clave(id=${cuenta.id()})}" th:object="${clave}" method="post" class="formulario" novalidate>
+            <div class="campo" th:classappend="${#fields.hasErrors('password')} ? 'con-error'">
+                <label for="clave-password">Contraseña nueva</label>
+                <input id="clave-password" type="password" name="password" autocomplete="new-password" minlength="10"
+                       maxlength="64" required>
+                <p class="ayuda">Mínimo 10 caracteres, con mayúsculas, minúsculas y números.</p>
+                <p class="error-campo" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('confirmacion')} ? 'con-error'">
+                <label for="clave-confirmacion">Repite la contraseña</label>
+                <input id="clave-confirmacion" type="password" name="confirmacion" autocomplete="new-password" maxlength="64" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('confirmacion')}" th:errors="*{confirmacion}">Error</p>
+            </div>
+            <button type="submit" class="boton boton-linea">Asignar contraseña</button>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

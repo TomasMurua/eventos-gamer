@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "usuarios")
@@ -36,6 +38,13 @@ public class Usuario {
     @Column(nullable = false)
     private boolean activo = true;
 
+    @Column(name = "creado_en", nullable = false, updatable = false)
+    private LocalDateTime creadoEn;
+
+    /** Hora del ultimo cambio de contrasena: los tokens emitidos antes ya no se aceptan. */
+    @Column(name = "clave_cambiada_en")
+    private LocalDateTime claveCambiadaEn;
+
     protected Usuario() {
     }
 
@@ -45,6 +54,7 @@ public class Usuario {
         this.nombre = nombre;
         this.passwordHash = passwordHash;
         this.rol = rol;
+        this.creadoEn = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -69,6 +79,40 @@ public class Usuario {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    /**
+     * Cambia la contrasena y deja anotada la hora, para invalidar los tokens que ya estaban emitidos. La hora se
+     * guarda en segundos exactos: la columna DATETIME redondea las fracciones (10:00:00.7 queda 10:00:01) y un
+     * token emitido en ese medio segundo, con la hora de emision 10:00:00, se rechazaria aunque sea posterior.
+     */
+    public void cambiarClave(String nuevoHash, LocalDateTime cuando) {
+        this.passwordHash = nuevoHash;
+        this.claveCambiadaEn = cuando.truncatedTo(ChronoUnit.SECONDS);
+    }
+
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setRol(String rol) {
+        this.rol = rol;
+    }
+
+    public void setActivo(boolean activo) {
+        this.activo = activo;
+    }
+
+    public LocalDateTime getCreadoEn() {
+        return creadoEn;
+    }
+
+    public LocalDateTime getClaveCambiadaEn() {
+        return claveCambiadaEn;
     }
 
     public String getRol() {

@@ -22,11 +22,4 @@ public class PerfilController {
         model.addAttribute("usuario", backend.yo(sesion.token()));
         return "perfil";
     }
-
-    /** Solo ADMIN: usuarios registrados en la plataforma. */
-    @GetMapping("/admin/usuarios")
-    public String usuarios(@AuthenticationPrincipal SesionUsuario sesion, Model model) {
-        model.addAttribute("usuarios", backend.usuarios(sesion.token()));
-        return "admin/usuarios";
-    }
 }

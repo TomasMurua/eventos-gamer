@@ -152,19 +152,39 @@
                     <p class="comentario-cabecera">
                         <span class="muro-usuario" th:text="${'@' + c.usuario()}">@diego</span>
                         <time th:datetime="${c.fecha()}" th:text="${#temporals.format(c.fecha(), 'd ''de'' MMMM, HH:mm')}">3 de noviembre, 21:14</time>
+                        <span th:if="${c.enRevision()}" class="etiqueta etiqueta-revision">En revisión</span>
                     </p>
                     <p class="texto-largo" th:text="${c.texto()}">Comentario</p>
-                    <form th:if="${c.eliminable()}" method="post" class="form-en-linea"
-                          th:action="@{/eventos/{id}/comentarios/{c}/eliminar(id=${evento.id()},c=${c.id()})}">
-                        <button type="submit" class="boton-texto">Eliminar</button>
-                    </form>
+                    <p th:if="${c.enRevision()}" class="ayuda">Solo tú ves este comentario hasta que un administrador lo revise.</p>
+                    <div class="comentario-acciones">
+                        <form th:if="${c.eliminable()}" method="post" class="form-en-linea"
+                              th:action="@{/eventos/{id}/comentarios/{c}/eliminar(id=${evento.id()},c=${c.id()})}">
+                            <button type="submit" class="boton-texto">Eliminar</button>
+                        </form>
+                        <details th:if="${c.denunciable()}" class="denunciar">
+                            <summary>Denunciar</summary>
+                            <form method="post" class="form-denuncia"
+                                  th:action="@{/eventos/{id}/comentarios/{c}/denunciar(id=${evento.id()},c=${c.id()})}">
+                                <label th:for="${'motivo-' + c.id()}">Motivo</label>
+                                <select th:id="${'motivo-' + c.id()}" name="motivo" required>
+                                    <option value="OFENSIVO">Lenguaje ofensivo, insultos o acoso</option>
+                                    <option value="ILEGAL">Contenido ilegal</option>
+                                    <option value="SPAM">Spam o publicidad</option>
+                                    <option value="OTRO">Otro motivo</option>
+                                </select>
+                                <button type="submit" class="boton boton-chico boton-linea">Enviar denuncia</button>
+                            </form>
+                        </details>
+                    </div>
                 </li>
             </ol>
             <p th:if="${#lists.isEmpty(evento.comunidad().comentarios())}" class="vacio">Sé el primero en comentar.</p>
             <form th:action="@{/eventos/{id}/comentarios(id=${evento.id()})}" method="post" class="formulario panel">
                 <div class="campo">
                     <label for="texto">Tu comentario</label>
-                    <textarea id="texto" name="texto" rows="3" maxlength="1000" required></textarea>
+                    <textarea id="texto" name="texto" rows="3" maxlength="1000" required aria-describedby="normas"></textarea>
+                    <p id="normas" class="ayuda">Sin insultos, amenazas, contenido ilegal ni datos personales como RUT o
+                        teléfono. Los comentarios que no cumplan quedan en revisión.</p>
                 </div>
                 <button type="submit" class="boton boton-chico">Comentar</button>
             </form>

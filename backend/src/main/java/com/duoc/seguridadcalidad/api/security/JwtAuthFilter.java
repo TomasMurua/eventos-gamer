@@ -1,5 +1,6 @@
 package com.duoc.seguridadcalidad.api.security;
 
+import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -7,6 +8,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +25,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Lee el header "Authorization: Bearer <token>". Si la firma es valida, vuelve a buscar al usuario en la
  * base de datos: solo autentica cuentas que siguen existiendo y activas, y toma el rol desde la base de
- * datos (no desde el token), asi un cambio de rol o una baja tienen efecto inmediato.
+ * datos (no desde el token), asi un cambio de rol o una baja tienen efecto inmediato. Tambien descarta los
+ * tokens emitidos antes del ultimo cambio de contrasena.
  */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -51,11 +57,23 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private void autenticar(Claims claims) {
         usuarios.findByUsername(claims.getSubject())
-                .filter(u -> u.isActivo())
+                .filter(Usuario::isActivo)
+                .filter(u -> emitidoDespuesDelCambioDeClave(claims, u))
                 .ifPresent(u -> {
                     var autoridades = List.of(new SimpleGrantedAuthority("ROLE_" + u.getRol()));
                     var auth = new UsernamePasswordAuthenticationToken(u.getUsername(), null, autoridades);
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 });
+    }
+
+    /** El JWT guarda la hora de emision en segundos: se compara con el cambio de clave sin los milisegundos. */
+    static boolean emitidoDespuesDelCambioDeClave(Claims claims, Usuario usuario) {
+        if (usuario.getClaveCambiadaEn() == null) {
+            return true;
+        }
+        Date emitido = claims.getIssuedAt();
+        Instant cambio = usuario.getClaveCambiadaEn().atZone(ZoneId.systemDefault()).toInstant()
+                .truncatedTo(ChronoUnit.SECONDS);
+        return emitido != null && !emitido.toInstant().isBefore(cambio);
     }
 }

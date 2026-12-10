@@ -5,6 +5,7 @@ USE eventos_gamer;
 
 DROP TABLE IF EXISTS evento_compartidos;
 DROP TABLE IF EXISTS evento_valoraciones;
+DROP TABLE IF EXISTS comentario_denuncias;
 DROP TABLE IF EXISTS evento_comentarios;
 DROP TABLE IF EXISTS evento_medios;
 DROP TABLE IF EXISTS evento_fotos;
@@ -22,6 +23,8 @@ CREATE TABLE usuarios (
     juegos_interes VARCHAR(255) NULL,
     activo         BOOLEAN      NOT NULL DEFAULT TRUE,
     creado_en      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Ultimo cambio de contrasena: los tokens emitidos antes de esa hora dejan de servir
+    clave_cambiada_en DATETIME  NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_usuarios_username UNIQUE (username),
     CONSTRAINT uk_usuarios_email UNIQUE (email),
@@ -86,18 +89,41 @@ CREATE TABLE evento_medios (
     CONSTRAINT fk_medios_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
 );
 
+-- Comentarios. Solo se muestran los PUBLICADOS; los PENDIENTES esperan la revision de un administrador
+-- (los retiene el filtro automatico o las denuncias) y los RECHAZADOS quedan guardados como registro.
 CREATE TABLE evento_comentarios (
-    id         BIGINT        NOT NULL AUTO_INCREMENT,
-    evento_id  BIGINT        NOT NULL,
-    usuario_id BIGINT        NOT NULL,
-    texto      VARCHAR(1000) NOT NULL,
-    creado_en  DATETIME      NOT NULL,
+    id              BIGINT        NOT NULL AUTO_INCREMENT,
+    evento_id       BIGINT        NOT NULL,
+    usuario_id      BIGINT        NOT NULL,
+    texto           VARCHAR(1000) NOT NULL,
+    creado_en       DATETIME      NOT NULL,
+    estado          VARCHAR(10)   NOT NULL DEFAULT 'PUBLICADO',
+    motivo_revision VARCHAR(160)  NULL,
+    moderado_por    BIGINT        NULL,
+    moderado_en     DATETIME      NULL,
     PRIMARY KEY (id),
+    CONSTRAINT ck_comentarios_estado CHECK (estado IN ('PUBLICADO', 'PENDIENTE', 'RECHAZADO')),
     CONSTRAINT fk_comentarios_evento FOREIGN KEY (evento_id) REFERENCES eventos (id) ON DELETE CASCADE,
-    CONSTRAINT fk_comentarios_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+    CONSTRAINT fk_comentarios_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id),
+    CONSTRAINT fk_comentarios_moderador FOREIGN KEY (moderado_por) REFERENCES usuarios (id)
 );
 
 CREATE INDEX ix_comentarios_evento ON evento_comentarios (evento_id, creado_en);
+CREATE INDEX ix_comentarios_estado ON evento_comentarios (estado, creado_en);
+
+-- Denuncias de los usuarios contra un comentario (una por usuario y comentario)
+CREATE TABLE comentario_denuncias (
+    id            BIGINT      NOT NULL AUTO_INCREMENT,
+    comentario_id BIGINT      NOT NULL,
+    usuario_id    BIGINT      NOT NULL,
+    motivo        VARCHAR(12) NOT NULL,
+    creado_en     DATETIME    NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_denuncias_comentario_usuario UNIQUE (comentario_id, usuario_id),
+    CONSTRAINT ck_denuncias_motivo CHECK (motivo IN ('OFENSIVO', 'ILEGAL', 'SPAM', 'OTRO')),
+    CONSTRAINT fk_denuncias_comentario FOREIGN KEY (comentario_id) REFERENCES evento_comentarios (id) ON DELETE CASCADE,
+    CONSTRAINT fk_denuncias_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+);
 
 -- Una valoracion por usuario y evento (se puede cambiar)
 CREATE TABLE evento_valoraciones (

@@ -1,0 +1,20 @@
+# Frases que apuntan a contenido ilegal: amenazas, venta de drogas, fraude o pirateria.
+# Mismas reglas que ofensivos.txt.
+te voy a matar
+te vamos a matar
+los voy a matar
+se donde vives
+vendo droga
+vendo drogas
+vendo marihuana
+vendo cocaina
+vendo pasta base
+vendo armas
+cuentas robadas
+cuentas hackeadas
+tarjetas clonadas
+tarjetas robadas
+carding
+juegos piratas
+descarga pirata
+keys robadas

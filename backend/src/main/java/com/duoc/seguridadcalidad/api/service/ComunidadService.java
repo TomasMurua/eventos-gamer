@@ -8,6 +8,7 @@ import com.duoc.seguridadcalidad.api.error.DemasiadasSolicitudesException;
 import com.duoc.seguridadcalidad.api.error.SolicitudInvalidaException;
 import com.duoc.seguridadcalidad.api.model.Comentario;
 import com.duoc.seguridadcalidad.api.model.Compartido;
+import com.duoc.seguridadcalidad.api.model.EstadoComentario;
 import com.duoc.seguridadcalidad.api.model.Evento;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.model.Valoracion;
@@ -48,16 +49,18 @@ public class ComunidadService {
     private final ValoracionRepository valoraciones;
     private final CompartidoRepository compartidos;
     private final LimiteFrecuencia limites;
+    private final FiltroComentarios filtro;
 
     public ComunidadService(EventoRepository eventos, UsuarioRepository usuarios, ComentarioRepository comentarios,
                             ValoracionRepository valoraciones, CompartidoRepository compartidos,
-                            LimiteFrecuencia limites) {
+                            LimiteFrecuencia limites, FiltroComentarios filtro) {
         this.eventos = eventos;
         this.usuarios = usuarios;
         this.comentarios = comentarios;
         this.valoraciones = valoraciones;
         this.compartidos = compartidos;
         this.limites = limites;
+        this.filtro = filtro;
     }
 
     @Transactional
@@ -71,8 +74,14 @@ public class ComunidadService {
             log.warn("Limite de comentarios alcanzado: usuario={}", username);
             throw new DemasiadasSolicitudesException("Estás comentando muy seguido. Espera un minuto.");
         }
-        Comentario c = comentarios.save(new Comentario(evento(eventoId), usuario(username), limpio, LocalDateTime.now()));
-        return new ComentarioDto(c.getId(), username, c.getTexto(), c.getCreadoEn(), true);
+        Comentario nuevo = new Comentario(evento(eventoId), usuario(username), limpio, LocalDateTime.now());
+        // El filtro automatico no rechaza: retiene el comentario hasta que un administrador lo revise
+        filtro.revisar(limpio).ifPresent(motivo -> {
+            nuevo.retener(motivo);
+            log.warn("Comentario retenido para revision: evento={} usuario={} motivo={}", eventoId, username, motivo);
+        });
+        Comentario c = comentarios.save(nuevo);
+        return new ComentarioDto(c.getId(), username, c.getTexto(), c.getCreadoEn(), true, c.getEstado().name(), false);
     }
 
     /** El autor del comentario o un ADMIN (moderacion) pueden borrarlo. */
@@ -124,15 +133,23 @@ public class ComunidadService {
         Integer mia = lista.stream()
                 .filter(v -> quienConsulta != null && v.getUsuario().getId().equals(quienConsulta.getId()))
                 .map(Valoracion::getPuntaje).findFirst().orElse(null);
-        List<ComentarioDto> textos = new ArrayList<>(comentarios.recientes(eventoId,
+        Long idConsulta = quienConsulta == null ? null : quienConsulta.getId();
+        List<ComentarioDto> textos = new ArrayList<>(comentarios.visibles(eventoId, idConsulta,
                         PageRequest.of(0, COMENTARIOS_VISIBLES)).stream()
-                .map(c -> new ComentarioDto(c.getId(), c.getUsuario().getUsername(), c.getTexto(), c.getCreadoEn(),
-                        quienConsulta != null && (quienConsulta.esAdmin()
-                                || c.getUsuario().getId().equals(quienConsulta.getId()))))
+                .map(c -> aDto(c, quienConsulta))
                 .toList());
         // Se piden los mas recientes y se muestran en orden cronologico
         Collections.reverse(textos);
         return new Comunidad(promedio, lista.size(), mia, textos, compartidos.countByEventoId(eventoId));
+    }
+
+    /** Quien consulta puede borrar sus comentarios (o cualquiera, si es ADMIN) y denunciar los publicados de otros. */
+    private static ComentarioDto aDto(Comentario c, Usuario quienConsulta) {
+        boolean propio = c.esDe(quienConsulta);
+        boolean eliminable = propio || (quienConsulta != null && quienConsulta.esAdmin());
+        boolean denunciable = quienConsulta != null && !propio && c.getEstado() == EstadoComentario.PUBLICADO;
+        return new ComentarioDto(c.getId(), c.getUsuario().getUsername(), c.getTexto(), c.getCreadoEn(), eliminable,
+                c.getEstado().name(), denunciable);
     }
 
     private Evento evento(Long id) {

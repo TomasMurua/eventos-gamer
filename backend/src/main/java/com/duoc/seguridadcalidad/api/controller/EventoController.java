@@ -3,6 +3,8 @@ package com.duoc.seguridadcalidad.api.controller;
 import com.duoc.seguridadcalidad.api.dto.ComentarioRequest;
 import com.duoc.seguridadcalidad.api.dto.CompartidoDto;
 import com.duoc.seguridadcalidad.api.dto.CompartirRequest;
+import com.duoc.seguridadcalidad.api.dto.DenunciaRequest;
+import com.duoc.seguridadcalidad.api.dto.DenunciaRespuesta;
 import com.duoc.seguridadcalidad.api.dto.EventoDetalle;
 import com.duoc.seguridadcalidad.api.dto.EventoDetalle.ComentarioDto;
 import com.duoc.seguridadcalidad.api.dto.EventoResumen;
@@ -10,12 +12,14 @@ import com.duoc.seguridadcalidad.api.dto.Filtros;
 import com.duoc.seguridadcalidad.api.dto.NuevoEventoRequest;
 import com.duoc.seguridadcalidad.api.dto.Portada;
 import com.duoc.seguridadcalidad.api.dto.ValoracionRequest;
+import com.duoc.seguridadcalidad.api.error.ConflictoException;
 import com.duoc.seguridadcalidad.api.model.MedioEvento;
 import com.duoc.seguridadcalidad.api.model.Modalidad;
 import com.duoc.seguridadcalidad.api.service.ComunidadService;
 import com.duoc.seguridadcalidad.api.service.EventoService;
 import com.duoc.seguridadcalidad.api.service.MedioService;
 import com.duoc.seguridadcalidad.api.service.MedioService.ArchivoMedio;
+import com.duoc.seguridadcalidad.api.service.ModeracionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
@@ -52,11 +56,14 @@ public class EventoController {
     private final EventoService service;
     private final MedioService medios;
     private final ComunidadService comunidad;
+    private final ModeracionService moderacion;
 
-    public EventoController(EventoService service, MedioService medios, ComunidadService comunidad) {
+    public EventoController(EventoService service, MedioService medios, ComunidadService comunidad,
+                            ModeracionService moderacion) {
         this.service = service;
         this.medios = medios;
         this.comunidad = comunidad;
+        this.moderacion = moderacion;
     }
 
     /** Publica: eventos recientes, populares, destacados, avisos comerciales y muro de la comunidad. */
@@ -146,6 +153,19 @@ public class EventoController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminarComentario(@PathVariable Long id, @PathVariable Long comentarioId, Principal principal) {
         comunidad.eliminarComentario(id, comentarioId, principal.getName());
+    }
+
+    /** Privada: denunciar un comentario ofensivo o ilegal de otro usuario. */
+    @PostMapping("/eventos/{id}/comentarios/{comentarioId}/denuncias")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DenunciaRespuesta denunciar(@PathVariable Long id, @PathVariable Long comentarioId,
+                                       @Valid @RequestBody DenunciaRequest request, Principal principal) {
+        try {
+            return moderacion.denunciar(id, comentarioId, principal.getName(), request.motivo());
+        } catch (DataIntegrityViolationException e) {
+            // Dos denuncias simultaneas del mismo usuario: la restriccion UNIQUE frena la segunda
+            throw new ConflictoException("Ya denunciaste este comentario");
+        }
     }
 
     /** Privada: valorar el evento de 1 a 5 (reemplaza la valoracion anterior del usuario). */

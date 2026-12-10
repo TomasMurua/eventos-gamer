@@ -880,3 +880,72 @@ legend + * { clear: both; }
 .muro-evento { font-weight: 700; }
 
 .mensajes:empty { display: none; }
+
+/* ---------- Administracion y moderacion ---------- */
+
+.solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.bajada-admin { max-width: var(--medida); margin-bottom: 1.25rem; }
+
+.busqueda-admin { display: flex; flex-direction: column; gap: .375rem; margin-top: 1.5rem; max-width: 40rem; }
+.busqueda-admin-linea { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.busqueda-admin-linea input { flex: 1 1 16rem; width: auto; }
+
+.tabla-admin td { vertical-align: middle; }
+.tabla-admin .celda-acciones { white-space: nowrap; display: flex; gap: 1rem; align-items: center; }
+.fila-inactiva td { color: var(--tinta); background: var(--papel); }
+.fila-inactiva td:first-child strong { text-decoration: line-through; }
+
+.etiqueta-admin { background: var(--tinta); color: var(--papel-claro); }
+.etiqueta-revision { background: var(--amarillo); color: var(--tinta-oscura); border-color: var(--tinta-oscura); margin-top: 0; }
+
+.boton-texto-ok { color: var(--tinta); }
+
+.hoja-separada { margin-top: 1.5rem; }
+.subtitulo-hoja { font-size: 1.75rem; margin-bottom: .5rem; }
+
+.pestanas { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
+.pestanas a {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .875rem;
+    border: var(--trazo) solid var(--tinta);
+    font-weight: 700;
+    text-decoration: none;
+    background: var(--papel-claro);
+}
+.pestanas a.activa { background: var(--tinta); color: var(--papel-claro); }
+.pestanas .contador {
+    min-width: 1.5rem;
+    padding: 0 .375rem;
+    border-radius: 999px;
+    background: var(--amarillo);
+    color: var(--tinta-oscura);
+    text-align: center;
+    font-size: .875rem;
+}
+
+.cola-moderacion { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.moderacion-item {
+    padding: 1rem 1.25rem;
+    background: var(--papel-claro);
+    border: var(--trazo) solid var(--tinta);
+    border-left-width: 8px;
+    max-width: 52rem;
+}
+.moderacion-texto { margin-bottom: .5rem; }
+.moderacion-motivo { font-size: .9375rem; font-weight: 600; color: var(--error); margin-bottom: .5rem; }
+.moderacion-item .acciones { margin-top: .75rem; }
+
+.comentario-acciones { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-top: .375rem; }
+.denunciar summary { cursor: pointer; font-weight: 600; font-size: .9375rem; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
+.form-denuncia { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.form-denuncia select { width: auto; min-height: 2.25rem; }

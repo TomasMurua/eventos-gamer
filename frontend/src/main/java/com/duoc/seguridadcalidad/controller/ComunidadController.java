@@ -1,9 +1,12 @@
 package com.duoc.seguridadcalidad.controller;
 
 import com.duoc.seguridadcalidad.backend.BackendClient;
+import com.duoc.seguridadcalidad.backend.Dtos.Comentario;
+import com.duoc.seguridadcalidad.backend.Dtos.DenunciaRespuesta;
 import com.duoc.seguridadcalidad.backend.RechazoBackendException;
 import com.duoc.seguridadcalidad.security.SesionUsuario;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -26,6 +29,8 @@ public class ComunidadController {
 
     private static final String AVISO = "aviso";
     private static final String ERROR = "error";
+    /** Motivos de denuncia que acepta la API. */
+    static final Set<String> MOTIVOS_DENUNCIA = Set.of("OFENSIVO", "ILEGAL", "SPAM", "OTRO");
 
     private final BackendClient backend;
 
@@ -73,7 +78,31 @@ public class ComunidadController {
             return volver(id, "comentarios");
         }
         try {
-            backend.comentar(id, texto, sesion.token());
+            Comentario creado = backend.comentar(id, texto, sesion.token());
+            if (creado != null && creado.enRevision()) {
+                redirect.addFlashAttribute(AVISO, "Tu comentario quedó en revisión: un administrador lo revisará "
+                        + "antes de publicarlo, porque podría infringir las normas de la comunidad.");
+            }
+        } catch (RechazoBackendException e) {
+            redirect.addFlashAttribute(ERROR, e.getMessage());
+        }
+        return volver(id, "comentarios");
+    }
+
+    /** Denuncia un comentario ofensivo o ilegal de otro usuario. */
+    @PostMapping("/comentarios/{comentarioId}/denunciar")
+    public String denunciar(@PathVariable Long id, @PathVariable Long comentarioId,
+                            @RequestParam(defaultValue = "") String motivo,
+                            @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
+        if (!MOTIVOS_DENUNCIA.contains(motivo)) {
+            redirect.addFlashAttribute(ERROR, "Elige el motivo de la denuncia.");
+            return volver(id, "comentarios");
+        }
+        try {
+            DenunciaRespuesta r = backend.denunciar(id, comentarioId, motivo, sesion.token());
+            redirect.addFlashAttribute(AVISO, r.comentarioOculto()
+                    ? "Gracias por avisar. El comentario quedó oculto hasta que lo revise un administrador."
+                    : "Gracias por avisar. Un administrador revisará el comentario.");
         } catch (RechazoBackendException e) {
             redirect.addFlashAttribute(ERROR, e.getMessage());
         }

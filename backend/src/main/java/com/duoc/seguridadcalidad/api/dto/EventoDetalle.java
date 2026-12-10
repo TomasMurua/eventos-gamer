@@ -35,7 +35,12 @@ public record EventoDetalle(
     public record Medio(Long id, String tipo, String descripcion) {
     }
 
-    public record ComentarioDto(Long id, String usuario, String texto, LocalDateTime fecha, boolean eliminable) {
+    /**
+     * Comentario visto por quien consulta. estado es PUBLICADO o PENDIENTE (un comentario propio en revision);
+     * eliminable indica si quien consulta lo puede borrar y denunciable si lo puede denunciar.
+     */
+    public record ComentarioDto(Long id, String usuario, String texto, LocalDateTime fecha, boolean eliminable,
+                                String estado, boolean denunciable) {
     }
 
     /** Valoraciones, comentarios y veces compartido. miValoracion es la del usuario que hace la consulta. */

@@ -7,22 +7,62 @@
 <header th:replace="~{fragments :: header}"></header>
 
 <main class="contenedor seccion">
-    <h1 class="titulo-pagina">Usuarios registrados</h1>
-    <p class="hoja-nota">Solo las cuentas con rol de administrador ven esta página.</p>
-    <div class="tabla-contenedor">
-        <table class="tabla">
+    <h1 class="titulo-pagina">Usuarios</h1>
+    <div th:replace="~{fragments :: mensajes}"></div>
+    <div class="acciones">
+        <a class="boton" th:href="@{/admin/usuarios/nuevo}">Crear cuenta</a>
+        <a class="boton boton-linea" th:href="@{/admin/comentarios}">Moderar comentarios</a>
+    </div>
+
+    <form th:action="@{/admin/usuarios}" method="get" class="busqueda-admin" role="search">
+        <label for="q">Buscar por usuario, correo o nombre</label>
+        <div class="busqueda-admin-linea">
+            <input id="q" type="search" name="q" th:value="${q}" maxlength="60" autocomplete="off">
+            <button type="submit" class="boton boton-chico">Buscar</button>
+            <a th:if="${!#strings.isEmpty(q)}" th:href="@{/admin/usuarios}">Ver todas</a>
+        </div>
+    </form>
+
+    <p class="conteo" role="status"
+       th:text="${#lists.size(usuarios) == 1} ? '1 cuenta' : ${#lists.size(usuarios) + ' cuentas'}">4 cuentas</p>
+
+    <div class="tabla-contenedor" th:unless="${#lists.isEmpty(usuarios)}">
+        <table class="tabla tabla-admin">
             <thead>
-            <tr><th scope="col">Usuario</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th></tr>
+            <tr>
+                <th scope="col">Usuario</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Correo</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Creada</th>
+                <th scope="col"><span class="solo-lector">Acciones</span></th>
+            </tr>
             </thead>
             <tbody>
-            <tr th:each="u : ${usuarios}">
-                <td th:text="${u.username()}">ana</td>
+            <tr th:each="u : ${usuarios}" th:classappend="${!u.activo()} ? 'fila-inactiva'">
+                <td><strong th:text="${'@' + u.username()}">@ana</strong></td>
                 <td th:text="${u.nombre()}">Ana Rojas</td>
                 <td th:text="${u.email()}">ana@eventosgamer.cl</td>
-                <td th:text="${u.rol()}">USER</td>
+                <td><span class="etiqueta" th:classappend="${u.admin()} ? 'etiqueta-admin'"
+                          th:text="${u.admin()} ? 'Administrador' : 'Usuario'">Usuario</span></td>
+                <td th:text="${u.activo()} ? 'Activa' : 'Desactivada'">Activa</td>
+                <td><time th:if="${u.creadoEn() != null}" th:datetime="${u.creadoEn()}"
+                          th:text="${#temporals.format(u.creadoEn(), 'dd-MM-yyyy')}">01-10-2026</time></td>
+                <td class="celda-acciones">
+                    <a th:href="@{/admin/usuarios/{id}(id=${u.id()})}">Editar</a>
+                    <form th:unless="${#authentication.name == u.username()}" method="post" class="form-en-linea"
+                          th:action="@{/admin/usuarios/{id}/estado(id=${u.id()})}">
+                        <button type="submit" class="boton-texto" th:classappend="${!u.activo()} ? 'boton-texto-ok'"
+                                th:text="${u.activo()} ? 'Desactivar' : 'Activar'">Desactivar</button>
+                    </form>
+                </td>
             </tr>
             </tbody>
         </table>
+    </div>
+    <div th:if="${#lists.isEmpty(usuarios)}" class="vacio">
+        <p>No hay cuentas que coincidan con la búsqueda.</p>
     </div>
 </main>
 

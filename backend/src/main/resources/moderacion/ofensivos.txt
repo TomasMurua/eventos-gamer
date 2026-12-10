@@ -1,0 +1,44 @@
+# Insultos y expresiones de odio que retienen un comentario para revision.
+# Una palabra o frase por linea. Se comparan sin tildes ni mayusculas, y tambien con letras
+# repetidas o cambiadas por numeros (1d10ta, idiotaaa). Una palabra tambien cubre su plural.
+idiota
+imbecil
+estupido
+estupida
+tarado
+tarada
+retrasado
+retrasada
+mongolico
+mongolica
+subnormal
+pendejo
+pendeja
+culiao
+culiado
+culiada
+aweonao
+aweonado
+aweonada
+conchetumare
+conchetumadre
+concha de tu madre
+ctm
+csm
+hijo de puta
+hija de puta
+hdp
+puta
+puto
+maricon
+malparido
+malparida
+gonorrea
+perra
+zorra
+mierda
+basura humana
+escoria
+sudaca
+muerete
+matate

@@ -2,6 +2,7 @@ package com.duoc.seguridadcalidad.api.error;
 
 import com.duoc.seguridadcalidad.api.dto.ErrorRespuesta;
 import com.duoc.seguridadcalidad.api.dto.ErrorValidacion;
+import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,15 @@ public class ErroresApi {
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ErrorRespuesta> parametrosInvalidos(HandlerMethodValidationException e) {
+        return ResponseEntity.badRequest().body(new ErrorRespuesta(400, "Hay parámetros inválidos"));
+    }
+
+    /**
+     * Los controladores con @Validated validan los parametros sueltos (@RequestParam con @Size) con un proxy,
+     * que lanza ConstraintViolationException en vez de HandlerMethodValidationException.
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorRespuesta> restriccionesInvalidas(ConstraintViolationException e) {
         return ResponseEntity.badRequest().body(new ErrorRespuesta(400, "Hay parámetros inválidos"));
     }
 

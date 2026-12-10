@@ -1,6 +1,8 @@
 package com.duoc.seguridadcalidad.backend;
 
+import com.duoc.seguridadcalidad.backend.Dtos.ColaModeracion;
 import com.duoc.seguridadcalidad.backend.Dtos.Comentario;
+import com.duoc.seguridadcalidad.backend.Dtos.DenunciaRespuesta;
 import com.duoc.seguridadcalidad.backend.Dtos.ErrorApi;
 import com.duoc.seguridadcalidad.backend.Dtos.EventoDetalle;
 import com.duoc.seguridadcalidad.backend.Dtos.EventoResumen;
@@ -10,6 +12,7 @@ import com.duoc.seguridadcalidad.backend.Dtos.Medio;
 import com.duoc.seguridadcalidad.backend.Dtos.Portada;
 import com.duoc.seguridadcalidad.backend.Dtos.RegistroResponse;
 import com.duoc.seguridadcalidad.backend.Dtos.Usuario;
+import com.duoc.seguridadcalidad.backend.Dtos.UsuarioAdmin;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -108,7 +111,7 @@ public class BackendClient {
     public Optional<EventoDetalle> detalle(Long id, String token) {
         try {
             return Optional.ofNullable(http.get().uri("/api/eventos/{id}", id)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .header(HttpHeaders.AUTHORIZATION, BEARER + token)
                     .retrieve()
                     .body(EventoDetalle.class));
         } catch (HttpClientErrorException.NotFound e) {
@@ -118,17 +121,92 @@ public class BackendClient {
 
     public Usuario yo(String token) {
         return http.get().uri("/api/usuarios/me")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
                 .retrieve()
                 .body(Usuario.class);
     }
 
-    public List<Usuario> usuarios(String token) {
-        Usuario[] resultado = http.get().uri("/api/admin/usuarios")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    /** Solo ADMIN: cuentas registradas, filtradas por el texto buscado (si hay). */
+    public List<UsuarioAdmin> usuarios(String busqueda, String token) {
+        UsuarioAdmin[] resultado = http.get()
+                .uri(b -> {
+                    UriBuilder builder = b.path("/api/admin/usuarios");
+                    if (busqueda != null && !busqueda.isBlank()) {
+                        builder.queryParam("q", "{q}");
+                        return builder.build(Map.of("q", busqueda.trim()));
+                    }
+                    return builder.build();
+                })
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
                 .retrieve()
-                .body(Usuario[].class);
+                .body(UsuarioAdmin[].class);
         return resultado == null ? List.of() : Arrays.asList(resultado);
+    }
+
+    public UsuarioAdmin usuario(Long id, String token) {
+        return http.get().uri("/api/admin/usuarios/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .body(UsuarioAdmin.class);
+    }
+
+    public UsuarioAdmin crearUsuario(Map<String, ?> datos, String token) {
+        return conRechazos(() -> http.post().uri("/api/admin/usuarios")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(datos)
+                .retrieve()
+                .body(UsuarioAdmin.class));
+    }
+
+    public UsuarioAdmin actualizarUsuario(Long id, Map<String, ?> datos, String token) {
+        return conRechazos(() -> http.put().uri("/api/admin/usuarios/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(datos)
+                .retrieve()
+                .body(UsuarioAdmin.class));
+    }
+
+    public void cambiarClave(Long id, String password, String token) {
+        conRechazos(() -> http.put().uri("/api/admin/usuarios/{id}/clave", id)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("password", password))
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    /** Solo ADMIN: cola de moderacion (PENDIENTES, DENUNCIADOS o RECHAZADOS). */
+    public ColaModeracion moderacion(String vista, String token) {
+        return http.get().uri("/api/admin/comentarios?vista={vista}", vista)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .body(ColaModeracion.class);
+    }
+
+    /** Solo ADMIN: accion de moderacion sobre un comentario ("aprobar" o "rechazar"). */
+    public void moderar(Long comentarioId, String accion, String token) {
+        http.post().uri("/api/admin/comentarios/{id}/{accion}", comentarioId, accion)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    public void eliminarComentarioModerado(Long comentarioId, String token) {
+        http.delete().uri("/api/admin/comentarios/{id}", comentarioId)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    public DenunciaRespuesta denunciar(Long eventoId, Long comentarioId, String motivo, String token) {
+        return conRechazos(() -> http.post().uri("/api/eventos/{id}/comentarios/{c}/denuncias", eventoId, comentarioId)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("motivo", motivo))
+                .retrieve()
+                .body(DenunciaRespuesta.class));
     }
 
     public RegistroResponse registrar(Map<String, String> datos, String ipCliente) {

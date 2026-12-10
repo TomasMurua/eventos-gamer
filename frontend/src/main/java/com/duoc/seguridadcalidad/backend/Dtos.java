@@ -48,7 +48,16 @@ public final class Dtos {
         }
     }
 
-    public record Comentario(Long id, String usuario, String texto, LocalDateTime fecha, boolean eliminable) {
+    /**
+     * Comentario del detalle. estado es PUBLICADO o PENDIENTE (un comentario propio que espera revision);
+     * denunciable indica si el usuario que mira la pagina lo puede denunciar.
+     */
+    public record Comentario(Long id, String usuario, String texto, LocalDateTime fecha, boolean eliminable,
+                             String estado, boolean denunciable) {
+
+        public boolean enRevision() {
+            return "PENDIENTE".equals(estado);
+        }
     }
 
     public record Comunidad(Double promedio, int totalValoraciones, Integer miValoracion, List<Comentario> comentarios,
@@ -78,5 +87,30 @@ public final class Dtos {
     }
 
     public record Usuario(String username, String email, String nombre, String rol, String juegosInteres) {
+    }
+
+    /** Cuenta vista desde el panel de administracion. */
+    public record UsuarioAdmin(Long id, String username, String email, String nombre, String rol, boolean activo,
+                               LocalDateTime creadoEn) {
+
+        public boolean admin() {
+            return "ADMIN".equals(rol);
+        }
+    }
+
+    /** Resultado de denunciar un comentario. */
+    public record DenunciaRespuesta(boolean comentarioOculto) {
+    }
+
+    /** Comentario en la cola de moderacion, con sus denuncias por motivo. */
+    public record ComentarioModeracion(Long id, Long eventoId, String evento, String autor, String texto,
+                                       LocalDateTime fecha, String estado, String motivoRevision,
+                                       java.util.Map<String, Long> denuncias, long totalDenuncias, String moderadoPor,
+                                       LocalDateTime moderadoEn) {
+    }
+
+    /** Una vista de la moderacion y el total de cada vista. */
+    public record ColaModeracion(String vista, long pendientes, long denunciados, long rechazados,
+                                 List<ComentarioModeracion> comentarios) {
     }
 }

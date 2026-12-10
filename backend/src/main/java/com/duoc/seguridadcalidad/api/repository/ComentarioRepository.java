@@ -1,20 +1,50 @@
 package com.duoc.seguridadcalidad.api.repository;
 
 import com.duoc.seguridadcalidad.api.model.Comentario;
+import com.duoc.seguridadcalidad.api.model.EstadoComentario;
 import java.util.List;
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ComentarioRepository extends JpaRepository<Comentario, Long> {
 
-    /** Comentarios mas recientes con su autor en una sola consulta (sin una consulta extra por comentario). */
-    @Query("select c from Comentario c join fetch c.usuario where c.evento.id = :eventoId order by c.creadoEn desc")
-    List<Comentario> recientes(@Param("eventoId") Long eventoId, Pageable pagina);
+    /**
+     * Comentarios mas recientes que puede ver un usuario: los publicados y los suyos que esperan revision.
+     * Trae el autor en la misma consulta (sin una consulta extra por comentario).
+     */
+    @Query("select c from Comentario c join fetch c.usuario where c.evento.id = :eventoId and "
+            + "(c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PUBLICADO or "
+            + "(c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PENDIENTE and c.usuario.id = :usuarioId)) "
+            + "order by c.creadoEn desc")
+    List<Comentario> visibles(@Param("eventoId") Long eventoId, @Param("usuarioId") Long usuarioId, Pageable pagina);
 
-    long countByEventoId(Long eventoId);
+    /** Cola de moderacion: comentarios en un estado, con su autor y su evento. */
+    @Query("select c from Comentario c join fetch c.usuario join fetch c.evento where c.estado = :estado "
+            + "order by c.creadoEn desc")
+    List<Comentario> porEstado(@Param("estado") EstadoComentario estado, Pageable pagina);
+
+    /** Comentarios publicados que tienen al menos una denuncia. */
+    @Query("select c from Comentario c join fetch c.usuario join fetch c.evento where "
+            + "c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PUBLICADO and "
+            + "exists (select 1 from Denuncia d where d.comentario = c) order by c.creadoEn desc")
+    List<Comentario> publicadosConDenuncias(Pageable pagina);
+
+    long countByEstado(EstadoComentario estado);
+
+    @Query("select count(c) from Comentario c where "
+            + "c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PUBLICADO and "
+            + "exists (select 1 from Denuncia d where d.comentario = c)")
+    long contarPublicadosConDenuncias();
 
     Optional<Comentario> findByIdAndEventoId(Long id, Long eventoId);
+
+    /** SELECT ... FOR UPDATE: dos denuncias o dos moderaciones del mismo comentario se procesan de a una. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Comentario c where c.id = :id")
+    Optional<Comentario> bloquear(@Param("id") Long id);
 }

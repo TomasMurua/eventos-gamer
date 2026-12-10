@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Moderación')}">
+    <title>Moderación | Los juegos como son</title>
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+
+<main class="contenedor seccion">
+    <h1 class="titulo-pagina">Moderación de comentarios</h1>
+    <p class="bajada-admin">Aquí llegan los comentarios que el filtro automático retuvo por posible lenguaje ofensivo,
+        contenido ilegal o datos personales, y los que denunciaron los usuarios. Con tres denuncias un comentario se
+        oculta solo hasta que lo revises.</p>
+    <div th:replace="~{fragments :: mensajes}"></div>
+
+    <nav class="pestanas" aria-label="Vistas de la moderación">
+        <a th:href="@{/admin/comentarios(vista='PENDIENTES')}" th:classappend="${vista == 'PENDIENTES'} ? 'activa'"
+           th:attr="aria-current=${vista == 'PENDIENTES'} ? 'page' : null">En revisión <span class="contador" th:text="${cola.pendientes()}">2</span></a>
+        <a th:href="@{/admin/comentarios(vista='DENUNCIADOS')}" th:classappend="${vista == 'DENUNCIADOS'} ? 'activa'"
+           th:attr="aria-current=${vista == 'DENUNCIADOS'} ? 'page' : null">Publicados con denuncias <span class="contador" th:text="${cola.denunciados()}">1</span></a>
+        <a th:href="@{/admin/comentarios(vista='RECHAZADOS')}" th:classappend="${vista == 'RECHAZADOS'} ? 'activa'"
+           th:attr="aria-current=${vista == 'RECHAZADOS'} ? 'page' : null">Rechazados <span class="contador" th:text="${cola.rechazados()}">0</span></a>
+    </nav>
+
+    <ol class="cola-moderacion" th:unless="${#lists.isEmpty(cola.comentarios())}">
+        <li th:each="c : ${cola.comentarios()}" class="moderacion-item">
+            <p class="comentario-cabecera">
+                <span class="muro-usuario" th:text="${'@' + c.autor()}">@diego</span>
+                <time th:datetime="${c.fecha()}" th:text="${#temporals.format(c.fecha(), 'd ''de'' MMMM, HH:mm')}">3 de noviembre, 21:14</time>
+                <span>en <a th:href="@{/eventos/{id}(id=${c.eventoId()})}" th:text="${c.evento()}">Evento</a></span>
+            </p>
+            <p class="texto-largo moderacion-texto" th:text="${c.texto()}">Comentario</p>
+            <p class="moderacion-motivo" th:if="${c.motivoRevision() != null and c.estado() == 'PENDIENTE'}" th:text="${c.motivoRevision()}">Filtro automático</p>
+            <p class="moderacion-motivo" th:if="${c.totalDenuncias() > 0}">
+                <span th:text="${c.totalDenuncias() == 1} ? '1 denuncia:' : ${c.totalDenuncias() + ' denuncias:'}">2 denuncias:</span>
+                <span th:each="d, it : ${c.denuncias()}"
+                      th:text="${motivos[d.key] + ' (' + d.value + ')' + (it.last ? '' : ', ')}">Ofensivo (2)</span>
+            </p>
+            <p class="moderacion-motivo" th:if="${c.moderadoPor() != null and c.estado() == 'RECHAZADO'}"
+               th:text="${'Rechazado por @' + c.moderadoPor() + ' el ' + #temporals.format(c.moderadoEn(), 'd ''de'' MMMM, HH:mm')}">Rechazado por @admin</p>
+            <div class="acciones">
+                <form th:unless="${c.estado() == 'PUBLICADO' and c.totalDenuncias() == 0}" method="post" class="form-en-linea"
+                      th:action="@{/admin/comentarios/{id}/aprobar(id=${c.id()},vista=${vista})}">
+                    <button type="submit" class="boton boton-chico"
+                            th:text="${c.estado() == 'PUBLICADO'} ? 'Mantener publicado' : 'Aprobar y publicar'">Aprobar y publicar</button>
+                </form>
+                <form th:unless="${c.estado() == 'RECHAZADO'}" method="post" class="form-en-linea"
+                      th:action="@{/admin/comentarios/{id}/rechazar(id=${c.id()},vista=${vista})}">
+                    <button type="submit" class="boton boton-chico boton-linea">Rechazar</button>
+                </form>
+                <form method="post" class="form-en-linea"
+                      th:action="@{/admin/comentarios/{id}/eliminar(id=${c.id()},vista=${vista})}">
+                    <button type="submit" class="boton-texto">Eliminar</button>
+                </form>
+            </div>
+        </li>
+    </ol>
+    <div th:if="${#lists.isEmpty(cola.comentarios())}" class="vacio">
+        <p th:text="${vista == 'PENDIENTES'} ? 'No hay comentarios esperando revisión.' : (${vista == 'DENUNCIADOS'} ? 'No hay comentarios publicados con denuncias.' : 'No hay comentarios rechazados.')">No hay comentarios esperando revisión.</p>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>
