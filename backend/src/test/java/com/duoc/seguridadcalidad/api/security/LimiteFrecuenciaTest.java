@@ -99,4 +99,21 @@ class LimiteFrecuenciaTest {
         assertThat(LimiteFrecuencia.grupoIp("zz::zz")).isEqualTo("zz::zz");
         assertThat(LimiteFrecuencia.grupoIp(null)).isNull();
     }
+    @Test
+    void intentarTambienPurgaYLiberarToleraClavesDesconocidas() {
+        RelojMovil reloj = new RelojMovil();
+        LimiteFrecuencia limites = new LimiteFrecuencia(reloj);
+        for (int i = 0; i <= 5_000; i++) {
+            limites.intentar("k:" + i, 1, Duration.ofMinutes(1));
+        }
+        reloj.ahora = reloj.ahora.plus(Duration.ofDays(2));
+        assertThat(limites.intentar("otra", 1, Duration.ofMinutes(1))).isTrue();
+        assertThat(limites.tamano("k:1")).isZero();
+        assertThat(limites.tamano("otra")).isEqualTo(1);
+        // Liberar una clave que nunca se uso no falla
+        limites.liberar("desconocida");
+        assertThat(limites.tamano("desconocida")).isZero();
+        // IPv4 escrita como IPv6 (::ffff:a.b.c.d) se deja tal cual
+        assertThat(LimiteFrecuencia.grupoIp("::ffff:190.5.1.20")).isEqualTo("::ffff:190.5.1.20");
+    }
 }
