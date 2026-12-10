@@ -70,6 +70,10 @@ public class UsuariosIniciales implements ApplicationRunner {
             log.info("La clave de {} se cambio desde el panel: no se usa la del entorno", u.getUsername());
             return;
         }
+        // Si ya tiene esa clave no se recodifica: cada arranque cambiaria el hash y la version de la cuenta
+        if (u.getPasswordHash() != null && passwordEncoder.matches(password, u.getPasswordHash())) {
+            return;
+        }
         u.setPasswordHash(passwordEncoder.encode(password));
     }
 }

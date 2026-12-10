@@ -22,6 +22,7 @@ import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.model.Valoracion;
 import com.duoc.seguridadcalidad.api.repository.ComentarioRepository;
 import com.duoc.seguridadcalidad.api.repository.CompartidoRepository;
+import com.duoc.seguridadcalidad.api.repository.DenunciaRepository;
 import com.duoc.seguridadcalidad.api.repository.EventoRepository;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import com.duoc.seguridadcalidad.api.repository.ValoracionRepository;
@@ -56,6 +57,9 @@ class ComunidadServiceTest {
     @Mock
     CompartidoRepository compartidos;
 
+    @Mock
+    DenunciaRepository denuncias;
+
     ComunidadService service;
     Evento evento;
     Usuario ana;
@@ -72,7 +76,7 @@ class ComunidadServiceTest {
     void preparar() {
         // Limitador y filtro reales: son clases sin base de datos
         service = new ComunidadService(eventos, usuarios, comentarios, valoraciones, compartidos,
-                new LimiteFrecuencia(), new FiltroComentarios(List.of("idiota"), List.of("vendo droga")));
+                new LimiteFrecuencia(), new FiltroComentarios(List.of("idiota"), List.of("vendo droga")), denuncias);
         evento = mock(Evento.class);
         ana = usuario(1, "ana", "USER");
         diego = usuario(2, "diego", "USER");
@@ -118,7 +122,7 @@ class ComunidadServiceTest {
     @Test
     void soloElAutorOUnAdminBorranComentarios() {
         Comentario c = new Comentario(evento, ana, "Hola", LocalDateTime.now());
-        when(comentarios.findByIdAndEventoId(5L, 1L)).thenReturn(Optional.of(c));
+        when(comentarios.bloquearEnEvento(5L, 1L)).thenReturn(Optional.of(c));
         when(usuarios.findByUsername("diego")).thenReturn(Optional.of(diego));
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
@@ -129,7 +133,7 @@ class ComunidadServiceTest {
         service.eliminarComentario(1L, 5L, "admin");
         verify(comentarios, org.mockito.Mockito.times(2)).delete(c);
 
-        when(comentarios.findByIdAndEventoId(6L, 1L)).thenReturn(Optional.empty());
+        when(comentarios.bloquearEnEvento(6L, 1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.eliminarComentario(1L, 6L, "ana")).isInstanceOf(ResponseStatusException.class);
     }
 
@@ -139,8 +143,8 @@ class ComunidadServiceTest {
         retenido.retener("Filtro automático");
         Comentario rechazado = new Comentario(evento, ana, "Ya rechazado", LocalDateTime.now());
         rechazado.rechazar(admin, LocalDateTime.now());
-        when(comentarios.findByIdAndEventoId(7L, 1L)).thenReturn(Optional.of(retenido));
-        when(comentarios.findByIdAndEventoId(8L, 1L)).thenReturn(Optional.of(rechazado));
+        when(comentarios.bloquearEnEvento(7L, 1L)).thenReturn(Optional.of(retenido));
+        when(comentarios.bloquearEnEvento(8L, 1L)).thenReturn(Optional.of(rechazado));
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
 
@@ -152,6 +156,23 @@ class ComunidadServiceTest {
 
         service.eliminarComentario(1L, 7L, "admin");
         verify(comentarios).delete(retenido);
+    }
+
+    @Test
+    void elAutorNoBorraUnComentarioConDenunciasSinRevisar() {
+        Usuario admin = usuario(3, "admin", "ADMIN");
+        Comentario denunciado = new Comentario(evento, ana, "Nos vemos", LocalDateTime.now());
+        when(comentarios.bloquearEnEvento(9L, 1L)).thenReturn(Optional.of(denunciado));
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+        when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(denuncias.countByComentarioId(denunciado.getId())).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.eliminarComentario(1L, 9L, "ana")).isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("denuncias");
+        verify(comentarios, never()).delete(any());
+        // El administrador si puede, despues de revisarlo
+        service.eliminarComentario(1L, 9L, "admin");
+        verify(comentarios).delete(denunciado);
     }
 
     @Test

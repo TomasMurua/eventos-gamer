@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -135,6 +136,21 @@ class AdminUsuariosServiceTest {
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("El correo ya está registrado en otra cuenta");
         verify(usuarios, never()).bloquearAdministradoresActivos();
+    }
+
+    @Test
+    void otroAdministradorGuardaEntreLaLecturaYLaEscritura() {
+        Usuario admin = usuario(1, "admin", "ADMIN");
+        Usuario cuenta = usuario(4, "vale", "USER");
+        when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(usuarios.findById(4L)).thenReturn(Optional.of(cuenta));
+        // La version coincidia al leer, pero el UPDATE encuentra otra: Hibernate lanza el error de bloqueo optimista
+        when(usuarios.saveAndFlush(cuenta)).thenThrow(new ObjectOptimisticLockingFailureException(Usuario.class, 4L));
+
+        assertThatThrownBy(() -> service.actualizar(4L,
+                new ActualizarUsuarioRequest("Vale", "vale@correo.cl", "USER", true, 0L), "admin"))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage(AdminUsuariosService.CAMBIADA_POR_OTRO);
     }
 
     @Test

@@ -32,12 +32,17 @@ public class UsuarioEdicionForm {
 
     public static UsuarioEdicionForm de(UsuarioAdmin u) {
         UsuarioEdicionForm f = new UsuarioEdicionForm();
-        f.nombre = u.nombre();
-        f.email = u.email();
-        f.rol = u.rol();
-        f.activo = u.activo();
-        f.version = u.version();
+        f.tomar(u);
         return f;
+    }
+
+    /** Reemplaza lo escrito por los datos y la version actuales de la cuenta. */
+    public void tomar(UsuarioAdmin u) {
+        nombre = u.nombre();
+        email = u.email();
+        rol = u.rol();
+        activo = u.activo();
+        version = u.version();
     }
 
     public Map<String, Object> paraApi() {

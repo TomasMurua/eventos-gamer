@@ -104,9 +104,9 @@ public class AdminUsuariosController {
             }
         }
         UsuarioAdmin actual = backend.usuario(id, sesion.token());
-        if (conflicto) {
-            // La ficha muestra los datos actuales; si el administrador vuelve a guardar, lo hace sabiendo del cambio
-            form.setVersion(actual.version());
+        if (conflicto && actual.version() != form.getVersion()) {
+            // Otra persona la cambio: el formulario vuelve con los datos actuales y el administrador decide de nuevo
+            form.tomar(actual);
         }
         model.addAttribute("cuenta", actual);
         model.addAttribute("clave", new CambioClaveForm());

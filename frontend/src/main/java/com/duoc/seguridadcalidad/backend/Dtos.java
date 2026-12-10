@@ -89,8 +89,7 @@ public final class Dtos {
     public record Usuario(String username, String email, String nombre, String rol, String juegosInteres) {
     }
 
-    /** Cuenta vista desde el panel de administracion. */
-    /** Cuenta vista desde el panel. {@code version} cambia con cada edicion y evita pisar cambios ajenos. */
+    /** Cuenta vista desde el panel de administracion. {@code version} cambia con cada edicion y evita pisar cambios ajenos. */
     public record UsuarioAdmin(Long id, String username, String email, String nombre, String rol, boolean activo,
                                LocalDateTime creadoEn, long version) {
 

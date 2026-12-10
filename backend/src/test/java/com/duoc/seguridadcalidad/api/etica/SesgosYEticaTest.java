@@ -13,6 +13,7 @@ import com.duoc.seguridadcalidad.api.model.Evento;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.ComentarioRepository;
 import com.duoc.seguridadcalidad.api.repository.CompartidoRepository;
+import com.duoc.seguridadcalidad.api.repository.DenunciaRepository;
 import com.duoc.seguridadcalidad.api.repository.EventoRepository;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import com.duoc.seguridadcalidad.api.repository.ValoracionRepository;
@@ -64,7 +65,11 @@ class SesgosYEticaTest {
         "Hubo una disputa por el primer lugar",
         "Lleven computadora y calculadora para el taller",
         "Los idiotismos del español son divertidos",
-        "Traje peras y sopaipillas para compartir en la fila"
+        "Traje peras y sopaipillas para compartir en la fila",
+        "Voy con Mari con mis amigos",
+        "El pasto de la cancha es tupido",
+        "El torneo es el 9-12-2026 a las 20:00",
+        "El premio es de $900.000.000 en total"
     })
     void elFiltroNoRetienePalabrasDeUsoNormal(String comentario) {
         assertThat(filtro.revisar(comentario)).isEmpty();
@@ -87,7 +92,8 @@ class SesgosYEticaTest {
         EventoRepository eventos = mock(EventoRepository.class);
         ComentarioRepository comentarios = mock(ComentarioRepository.class);
         ComunidadService comunidad = new ComunidadService(eventos, usuarios, comentarios,
-                mock(ValoracionRepository.class), mock(CompartidoRepository.class), new LimiteFrecuencia(), filtro);
+                mock(ValoracionRepository.class), mock(CompartidoRepository.class), new LimiteFrecuencia(), filtro,
+                mock(DenunciaRepository.class));
         when(eventos.findById(1L)).thenReturn(Optional.of(mock(Evento.class)));
         when(comentarios.save(any())).thenAnswer(i -> i.getArgument(0));
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(cuenta(1, "ana", "USER")));

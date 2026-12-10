@@ -265,21 +265,24 @@ class AdminUsuariosControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("cuenta", ANA))
                 .andExpect(model().attribute("errorGeneral", containsString("Otra persona cambió esta cuenta")))
-                // Lo escrito se conserva; si vuelve a guardar lo hace sobre la version que ahora ve
-                .andExpect(model().attribute("form", hasProperty("rol", is("ADMIN"))))
-                .andExpect(model().attribute("form", hasProperty("version", is(3L))));
+                // El formulario vuelve con los datos y la version actuales: un segundo clic no pisa el otro cambio
+                .andExpect(model().attribute("form", hasProperty("rol", is("USER"))))
+                .andExpect(model().attribute("form", hasProperty("version", is(3L))))
+                .andExpect(content().string(containsString("name=\"version\" value=\"3\"")))
+                .andExpect(content().string(containsString("<option value=\"USER\" selected=\"selected\">")));
     }
 
     @Test
-    void unRechazoQueNoEsConflictoMantieneLaVersionDelFormulario() throws Exception {
-        when(backend.actualizarUsuario(eq(5L), anyMap(), anyString())).thenThrow(new RechazoBackendException(400,
-                "Revisa los datos", Map.of("email", "El correo no es válido")));
+    void unConflictoQueNoEsDeVersionConservaLoEscrito() throws Exception {
+        when(backend.actualizarUsuario(eq(5L), anyMap(), anyString())).thenThrow(new RechazoBackendException(409,
+                "El correo ya está registrado en otra cuenta", Map.of("email", "Ya está en uso")));
 
         mvc.perform(post("/admin/usuarios/5").with(csrf()).with(admin())
-                        .param("nombre", "Ana Rojas").param("email", "ana@eventosgamer.cl").param("rol", "USER")
-                        .param("activo", "true").param("version", "2"))
+                        .param("nombre", "Ana Rojas").param("email", "otra@correo.cl").param("rol", "USER")
+                        .param("activo", "true").param("version", "3"))
                 .andExpect(model().attributeHasFieldErrorCode("form", "email", "api"))
-                .andExpect(model().attribute("form", hasProperty("version", is(2L))));
+                .andExpect(model().attribute("form", hasProperty("email", is("otra@correo.cl"))))
+                .andExpect(model().attribute("form", hasProperty("version", is(3L))));
     }
 
     @Test

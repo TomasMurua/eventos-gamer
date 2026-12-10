@@ -86,4 +86,16 @@ class UsuariosInicialesTest {
         assertThat(llam.getPasswordHash()).isEqualTo("hash-del-panel-llam");
         verify(encoder, never()).encode(any());
     }
+
+    @Test
+    void noRecodificaUnaClaveQueYaEsLaDelEntorno() {
+        Usuario admin = new Usuario("admin", "admin@eventosgamer.cl", "Admin", "hash-actual", "ADMIN");
+        when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(encoder.matches("ClaveAdmin1", "hash-actual")).thenReturn(true);
+
+        new UsuariosIniciales(usuarios, encoder, "", "ClaveAdmin1", "").run(null);
+
+        assertThat(admin.getPasswordHash()).isEqualTo("hash-actual");
+        verify(encoder, never()).encode(any());
+    }
 }

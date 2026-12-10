@@ -30,24 +30,39 @@ public class FiltroComentarios {
 
     /** RUT chileno con guion (12.345.678-9 o 12345678-K). */
     private static final Pattern RUT = Pattern.compile("\\b\\d{1,2}\\.?\\d{3}\\.?\\d{3}-[\\dkK]\\b");
-    /** Celular chileno con o sin separadores: 912345678, 9 1234 5678, 9 12 34 56 78, +56 9 1234 5678. */
-    private static final Pattern TELEFONO = Pattern.compile("(?<!\\d)(\\+?56[\\s.-]?)?9(?:[\\s.-]?\\d){8}(?!\\d)");
+    /**
+     * Celular chileno escrito como se escribe un numero: 912345678, 9 1234 5678, 9.1234.5678, 98765-4321,
+     * 9 12 34 56 78 o con +56 adelante. Los grupos tienen que calzar con un celular, asi que una fecha
+     * (9-12-2026), una lista de dias con guiones (9-10-11-12-13) o un monto ($900.000.000) no cuentan. Los pares
+     * solo se aceptan con espacio o punto; "9 10 11 12 13" se lee igual que un celular y queda en revision.
+     */
+    private static final Pattern TELEFONO = Pattern.compile("(?<![\\d$.,:/-])(?:\\+?56[\\s.-]?)?9(?:\\d{8}"
+            + "|\\d{4}[\\s.-]\\d{4}|([\\s.-])\\d{4}\\1\\d{4}|([\\s.])\\d{2}\\2\\d{2}\\2\\d{2}\\2\\d{2})"
+            + "(?!\\d|[\\s.,:/-]\\d)");
     /** Tildes y otras marcas que quedan sueltas al descomponer (NFKD), y caracteres invisibles (ancho cero). */
     private static final Pattern MARCAS_E_INVISIBLES = Pattern.compile("[\\p{M}\\p{Cf}]");
     private static final Pattern NO_LETRAS = Pattern.compile("[^a-z]+");
+    /** Lo que no es letra ni espacio: se borra para unir una palabra partida con signos ("idi.ota", "m-a-l"). */
+    private static final Pattern SIGNOS = Pattern.compile("[^a-z\\s]+");
+    private static final Pattern ESPACIOS = Pattern.compile("\\s+");
     /** Dos o mas palabras de una sola letra seguidas ("i d i o t a"), que se vuelven a juntar. */
     private static final Pattern LETRAS_SUELTAS = Pattern.compile("(?<![a-z])[a-z](?: [a-z])+(?![a-z])");
 
     private final Pattern ofensivos;
     private final Pattern ilegales;
+    /** Los mismos terminos sin exigir borde de palabra, solo para las letras sueltas ("eres i d i o t a y feo"). */
+    private final Pattern ofensivosEnLetrasSueltas;
+    private final Pattern ilegalesEnLetrasSueltas;
 
     public FiltroComentarios() {
         this(leer("moderacion/ofensivos.txt"), leer("moderacion/ilegales.txt"));
     }
 
     FiltroComentarios(List<String> ofensivos, List<String> ilegales) {
-        this.ofensivos = patron(ofensivos);
-        this.ilegales = patron(ilegales);
+        this.ofensivos = patron(ofensivos, true);
+        this.ilegales = patron(ilegales, true);
+        this.ofensivosEnLetrasSueltas = patron(ofensivos, false);
+        this.ilegalesEnLetrasSueltas = patron(ilegales, false);
     }
 
     /** Devuelve el motivo para retener el comentario, o vacio si se puede publicar. */
@@ -55,11 +70,12 @@ public class FiltroComentarios {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
-        List<String> versiones = versiones(normalizar(texto));
-        if (contiene(versiones, ilegales)) {
+        List<String> versiones = versiones(texto);
+        List<String> sueltas = letrasSueltas(normalizar(texto));
+        if (contiene(versiones, ilegales) || contiene(sueltas, ilegalesEnLetrasSueltas)) {
             return Optional.of(MOTIVO_ILEGAL);
         }
-        if (contiene(versiones, ofensivos)) {
+        if (contiene(versiones, ofensivos) || contiene(sueltas, ofensivosEnLetrasSueltas)) {
             return Optional.of(MOTIVO_OFENSIVO);
         }
         if (RUT.matcher(texto).find() || TELEFONO.matcher(texto).find()) {
@@ -73,36 +89,40 @@ public class FiltroComentarios {
     }
 
     /**
-     * El texto normalizado, el mismo texto con las letras sueltas juntas ("i d i o t a") y cada par de palabras
-     * vecinas pegadas, para cuando una palabra se parte con un punto o un espacio ("idi.ota", "es tupido").
+     * Las formas del texto que se revisan: normalizado, con los signos entre letras borrados ("idi.ota",
+     * "i.d.i.o.t.a") y con las letras sueltas juntas ("i d i o t a"). Dos palabras separadas por un espacio no se
+     * pegan: "con Mari con" o "el pasto es tupido" son frases normales.
      */
-    static List<String> versiones(String normal) {
-        List<String> versiones = new ArrayList<>();
-        versiones.add(normal);
-        Matcher sueltas = LETRAS_SUELTAS.matcher(normal);
-        String juntas = sueltas.replaceAll(m -> m.group().replace(" ", ""));
-        if (!juntas.equals(normal)) {
-            versiones.add(juntas);
+    static List<String> versiones(String texto) {
+        String normal = normalizar(texto);
+        String sinSignos = ESPACIOS.matcher(SIGNOS.matcher(base(texto)).replaceAll("")).replaceAll(" ").trim();
+        String juntas = LETRAS_SUELTAS.matcher(normal).replaceAll(m -> m.group().replace(" ", ""));
+        return List.of(normal, sinSignos, juntas).stream().distinct().toList();
+    }
+
+    /** Cada tramo de letras sueltas, ya junto ("eres i d i o t a y feo" da "idiotay"). */
+    static List<String> letrasSueltas(String normal) {
+        List<String> tramos = new ArrayList<>();
+        Matcher m = LETRAS_SUELTAS.matcher(normal);
+        while (m.find()) {
+            tramos.add(m.group().replace(" ", ""));
         }
-        String[] palabras = normal.split(" ");
-        for (int i = 0; i + 1 < palabras.length; i++) {
-            versiones.add(palabras[i] + palabras[i + 1]);
-        }
-        return versiones;
+        return tramos;
     }
 
     /**
-     * Un solo patron con todos los terminos. Cada termino tiene que aparecer como palabra completa (o en plural),
-     * y cada letra puede venir repetida ("idiotaaa"); una letra doble del termino exige al menos dos ("perra"
-     * no se confunde con "pera").
+     * Un solo patron con todos los terminos. Con {@code palabraCompleta} cada termino tiene que aparecer como
+     * palabra completa (o en plural). Cada letra puede venir repetida ("idiotaaa"); una letra doble del termino
+     * exige al menos dos ("perra" no se confunde con "pera").
      */
-    static Pattern patron(List<String> terminos) {
+    static Pattern patron(List<String> terminos, boolean palabraCompleta) {
         List<String> partes = terminos.stream().map(FiltroComentarios::normalizar).filter(t -> !t.isBlank())
                 .distinct().map(FiltroComentarios::letrasRepetibles).toList();
         if (partes.isEmpty()) {
             return null;
         }
-        return Pattern.compile("(?<![a-z])(?:" + String.join("|", partes) + ")(?:e?s)?(?![a-z])");
+        String alternativas = "(?:" + String.join("|", partes) + ")";
+        return Pattern.compile(palabraCompleta ? "(?<![a-z])" + alternativas + "(?:e?s)?(?![a-z])" : alternativas);
     }
 
     private static String letrasRepetibles(String termino) {
@@ -131,6 +151,11 @@ public class FiltroComentarios {
      * que no es letra queda como un solo espacio.
      */
     static String normalizar(String texto) {
+        return NO_LETRAS.matcher(base(texto)).replaceAll(" ").trim();
+    }
+
+    /** Todo lo de {@link #normalizar} salvo el ultimo paso: los signos y numeros que no imitan letras siguen ahi. */
+    private static String base(String texto) {
         String base = Normalizer.normalize(texto, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
         base = MARCAS_E_INVISIBLES.matcher(base).replaceAll("");
         StringBuilder sb = new StringBuilder(base.length());
@@ -153,7 +178,7 @@ public class FiltroComentarios {
                 default -> c;
             });
         }
-        return NO_LETRAS.matcher(sb).replaceAll(" ").trim();
+        return sb.toString();
     }
 
     static List<String> leer(String ruta) {

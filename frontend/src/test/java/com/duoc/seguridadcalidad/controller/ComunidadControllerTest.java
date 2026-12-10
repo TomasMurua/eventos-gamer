@@ -240,6 +240,20 @@ class ComunidadControllerTest {
     }
 
     @Test
+    void eliminarUnComentarioQueYaNoSePuedeBorrarMuestraUnAviso() throws Exception {
+        doThrow(HttpClientErrorException.create(HttpStatus.FORBIDDEN, "Forbidden", HttpHeaders.EMPTY, new byte[0], null))
+                .when(backend).eliminarComentario(1L, 7L, "jwt-ana");
+        doThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", HttpHeaders.EMPTY, new byte[0], null))
+                .when(backend).eliminarComentario(1L, 8L, "jwt-ana");
+
+        mvc.perform(post("/eventos/1/comentarios/7/eliminar").with(csrf()).with(usuario("ana")))
+                .andExpect(redirectedUrl("/eventos/1#comentarios"))
+                .andExpect(flash().attribute("error", containsString("solo un administrador lo puede borrar")));
+        mvc.perform(post("/eventos/1/comentarios/8/eliminar").with(csrf()).with(usuario("ana")))
+                .andExpect(flash().attribute("error", "Ese comentario ya no está disponible."));
+    }
+
+    @Test
     void eliminarComentarioUsaElTokenDeLaSesion() throws Exception {
         mvc.perform(post("/eventos/1/comentarios/7/eliminar").with(csrf()).with(usuario("diego")))
                 .andExpect(redirectedUrl("/eventos/1#comentarios"))

@@ -116,8 +116,16 @@ public class ComunidadController {
     @PostMapping("/comentarios/{comentarioId}/eliminar")
     public String eliminarComentario(@PathVariable Long id, @PathVariable Long comentarioId,
                                      @AuthenticationPrincipal SesionUsuario sesion, RedirectAttributes redirect) {
-        backend.eliminarComentario(id, comentarioId, sesion.token());
-        redirect.addFlashAttribute(AVISO, "Se eliminó el comentario.");
+        try {
+            backend.eliminarComentario(id, comentarioId, sesion.token());
+            redirect.addFlashAttribute(AVISO, "Se eliminó el comentario.");
+        } catch (HttpClientErrorException.Forbidden e) {
+            // Paso a revision o recibio denuncias mientras la pagina estaba abierta
+            redirect.addFlashAttribute(ERROR, "Ese comentario está en revisión o tiene denuncias: solo un "
+                    + "administrador lo puede borrar.");
+        } catch (HttpClientErrorException.NotFound e) {
+            redirect.addFlashAttribute(ERROR, "Ese comentario ya no está disponible.");
+        }
         return volver(id, "comentarios");
     }
 

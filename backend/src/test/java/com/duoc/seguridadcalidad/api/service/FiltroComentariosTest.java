@@ -43,6 +43,8 @@ class FiltroComentariosTest {
         assertThat(filtro.revisar("whatsapp 912345678")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("whatsapp 9 12 34 56 78")).contains(FiltroComentarios.MOTIVO_DATOS);
         assertThat(filtro.revisar("fono 9.1234.5678")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("fono 98765-4321")).contains(FiltroComentarios.MOTIVO_DATOS);
+        assertThat(filtro.revisar("tel:+56987654321")).contains(FiltroComentarios.MOTIVO_DATOS);
         // Un numero largo cualquiera no es un celular
         assertThat(filtro.revisar("premio de 1912345678901 puntos")).isEmpty();
     }
@@ -62,11 +64,33 @@ class FiltroComentariosTest {
         assertThat(filtro.revisar("eres un i d i o t a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("eres un i.d.i.o.t.a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("eres un idi.ota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
-        assertThat(filtro.revisar("que es tupido")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un idi-ota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("eres un idi\uD83D\uDE00ota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("eres un idi\u200Bota")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("eres un ＩＤＩＯＴＡ")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("eres un іdіоtа")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
         assertThat(filtro.revisar("h i j o d e p u t a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        // Letras sueltas pegadas a una palabra de una letra ("y")
+        assertThat(filtro.revisar("eres i d i o t a y feo")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+        assertThat(filtro.revisar("tu y i d i o t a")).contains(FiltroComentarios.MOTIVO_OFENSIVO);
+    }
+
+    @Test
+    void noPegaPalabrasVecinasSeparadasPorUnEspacio() {
+        assertThat(filtro.revisar("Voy con Mari con mis amigos")).isEmpty();
+        assertThat(filtro.revisar("fui con la Mari, con ganas de jugar")).isEmpty();
+        assertThat(filtro.revisar("el pasto es tupido")).isEmpty();
+    }
+
+    @Test
+    void fechasMontosYListasDeDiasNoSonTelefonos() {
+        assertThat(filtro.revisar("el torneo es el 9-12-2026 20:00 hrs")).isEmpty();
+        assertThat(filtro.revisar("9.12.2026 18:00")).isEmpty();
+        assertThat(filtro.revisar("dias 9-10-11-12-13 de diciembre")).isEmpty();
+        assertThat(filtro.revisar("premio de $900.000.000")).isEmpty();
+        assertThat(filtro.revisar("premio de $900000000")).isEmpty();
+        // Caso ambiguo conocido: con espacios se escribe igual que 9 12 34 56 78, asi que queda en revision
+        assertThat(filtro.revisar("dias 9 10 11 12 13")).contains(FiltroComentarios.MOTIVO_DATOS);
     }
 
     @Test
@@ -79,11 +103,14 @@ class FiltroComentariosTest {
 
     @Test
     void armaUnPatronPorListaYLasVersionesDelTexto() {
-        assertThat(FiltroComentarios.patron(java.util.List.of(" ", "--"))).isNull();
-        assertThat(FiltroComentarios.patron(java.util.List.of("perra")).pattern()).contains("r{2,}");
-        assertThat(FiltroComentarios.versiones("a b c hola mundo"))
-                .contains("a b c hola mundo", "abc hola mundo", "holamundo");
+        assertThat(FiltroComentarios.patron(List.of(" ", "--"), true)).isNull();
+        assertThat(FiltroComentarios.patron(List.of("perra"), true).pattern()).contains("r{2,}").startsWith("(?<!");
+        assertThat(FiltroComentarios.patron(List.of("perra"), false).pattern()).doesNotContain("(?<!");
+        assertThat(FiltroComentarios.versiones("a b c hola mundo")).containsExactly("a b c hola mundo", "abc hola mundo");
+        assertThat(FiltroComentarios.versiones("Idi.ota")).containsExactly("idi ota", "idiota");
         assertThat(FiltroComentarios.versiones("hola")).containsExactly("hola");
+        assertThat(FiltroComentarios.letrasSueltas("eres i d i o t a y feo")).containsExactly("idiotay");
+        assertThat(FiltroComentarios.letrasSueltas("hola mundo")).isEmpty();
     }
 
     @Test

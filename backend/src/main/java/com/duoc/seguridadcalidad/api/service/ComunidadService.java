@@ -14,6 +14,7 @@ import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.model.Valoracion;
 import com.duoc.seguridadcalidad.api.repository.ComentarioRepository;
 import com.duoc.seguridadcalidad.api.repository.CompartidoRepository;
+import com.duoc.seguridadcalidad.api.repository.DenunciaRepository;
 import com.duoc.seguridadcalidad.api.repository.EventoRepository;
 import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import com.duoc.seguridadcalidad.api.repository.ValoracionRepository;
@@ -50,10 +51,11 @@ public class ComunidadService {
     private final CompartidoRepository compartidos;
     private final LimiteFrecuencia limites;
     private final FiltroComentarios filtro;
+    private final DenunciaRepository denuncias;
 
     public ComunidadService(EventoRepository eventos, UsuarioRepository usuarios, ComentarioRepository comentarios,
                             ValoracionRepository valoraciones, CompartidoRepository compartidos,
-                            LimiteFrecuencia limites, FiltroComentarios filtro) {
+                            LimiteFrecuencia limites, FiltroComentarios filtro, DenunciaRepository denuncias) {
         this.eventos = eventos;
         this.usuarios = usuarios;
         this.comentarios = comentarios;
@@ -61,6 +63,7 @@ public class ComunidadService {
         this.compartidos = compartidos;
         this.limites = limites;
         this.filtro = filtro;
+        this.denuncias = denuncias;
     }
 
     @Transactional
@@ -91,7 +94,8 @@ public class ComunidadService {
      */
     @Transactional
     public void eliminarComentario(Long eventoId, Long comentarioId, String username) {
-        Comentario c = comentarios.findByIdAndEventoId(comentarioId, eventoId)
+        // Se bloquea igual que al denunciar, para que una denuncia y el borrado no se crucen
+        Comentario c = comentarios.bloquearEnEvento(comentarioId, eventoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Usuario usuario = usuario(username);
         if (!usuario.esAdmin()) {
@@ -104,6 +108,10 @@ public class ComunidadService {
             }
             if (c.getEstado() == EstadoComentario.PENDIENTE) {
                 throw new AccessDeniedException("Un comentario en revisión solo lo puede borrar un administrador");
+            }
+            // Con denuncias sin revisar el comentario es evidencia: el autor no lo puede hacer desaparecer
+            if (denuncias.countByComentarioId(c.getId()) > 0) {
+                throw new AccessDeniedException("Un comentario con denuncias solo lo puede borrar un administrador");
             }
         }
         comentarios.delete(c);

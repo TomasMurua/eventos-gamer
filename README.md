@@ -2,7 +2,8 @@
 
 Sitio que reune eventos de la comunidad gamer: torneos, convenciones, LAN parties, ferias retro,
 lanzamientos y transmisiones online. Los usuarios registrados publican sus eventos, les agregan fotos y videos,
-comentan, valoran y comparten eventos en el sitio y en redes sociales.
+comentan, valoran y comparten eventos en el sitio y en redes sociales. Los administradores gestionan las cuentas
+y revisan los comentarios que retiene el filtro o que denuncian los usuarios.
 
 Sitio publicado: https://ljcs-eventos.eastus2.cloudapp.azure.com/eventos
 
@@ -52,11 +53,13 @@ Docker, y MySQL queda en otra red interna sin salida a Internet.
 | `/eventos/nuevo` | Privada | Publicar un evento |
 | `/eventos/mios` | Privada | Eventos publicados por el usuario |
 | `/eventos/{id}/medios` | Privada, solo el autor del evento o ADMIN | Subir una foto (JPG, PNG o WebP, hasta 5 MB) o un video (MP4 o WebM, hasta 7 MB) |
-| `/eventos/{id}/comentarios` | Privada | Comentar. Cada usuario puede borrar sus comentarios; ADMIN puede borrar cualquiera |
+| `/eventos/{id}/comentarios` | Privada | Comentar. Un comentario con posibles insultos, amenazas o datos personales queda en revision y solo lo ve su autor. Cada usuario puede borrar sus comentarios publicados que no tengan denuncias; ADMIN puede borrar cualquiera |
+| `/eventos/{id}/comentarios/{c}/denunciar` | Privada | Denunciar un comentario ajeno por ofensivo, ilegal, spam u otro motivo. Cada usuario lo denuncia una sola vez |
 | `/eventos/{id}/valoracion` | Privada | Valorar de 1 a 5 (una valoracion por usuario, se puede cambiar) |
 | `/eventos/{id}/compartir` | Privada | Compartir en el muro de la comunidad. El detalle tambien trae enlaces para WhatsApp, X, Facebook, LinkedIn y Telegram |
 | `/perfil` | Privada | Datos del usuario que inicio sesion |
-| `/admin/usuarios` | Solo ADMIN | Usuarios registrados |
+| `/admin/usuarios` | Solo ADMIN | Buscar y crear cuentas, cambiar nombre, correo y rol, activarlas o desactivarlas y asignarles una clave nueva |
+| `/admin/comentarios` | Solo ADMIN | Cola de moderacion con los comentarios en revision, los denunciados y los rechazados. Desde ahi se aprueban, rechazan o eliminan |
 | `/registro` | Publica | Crear una cuenta (nombre completo, usuario, correo y contrasena) |
 | `/login` | Publica | Inicio de sesion |
 
@@ -105,10 +108,10 @@ La tabla agrupa las medidas segun la categoria del OWASP Top 10 2021 que cubren.
 | A01 Control de acceso roto | Rutas publicas y privadas definidas en `SecurityFilterChain` (frontend) y por API (backend); rol ADMIN para `/admin/**`; cada sesion web guarda su propio token JWT; el backend vuelve a leer el usuario y su rol desde la base de datos en cada peticion; solo el autor del evento (o ADMIN) sube o borra fotos y videos, y solo el autor de un comentario (o ADMIN) lo borra; el autor de un evento sale del token, nunca del formulario; usuario de MySQL con permisos minimos (no puede borrar eventos ni usuarios) |
 | A02 Fallas criptograficas | HTTPS con certificado de Let's Encrypt y HSTS; contrasenas con BCrypt; secreto JWT de al menos 256 bits leido desde el entorno, y la API no arranca sin el; cookie de sesion `Secure`, `HttpOnly` y `SameSite=Lax` |
 | A03 Inyeccion | Consultas con JPA Criteria y parametros, nunca concatenando SQL; Thymeleaf escapa todo lo que imprime, incluidos comentarios y mensajes del muro; los enlaces de eventos online deben ser `https://`, asi no se puede guardar un `javascript:`; validacion de largo y formato en frontend y backend; Content-Security-Policy sin scripts externos |
-| A04 Diseno inseguro | Separacion en capas, el backend y la base de datos no se exponen; detalle de eventos solo con token; las fotos y videos se reconocen por su firma (primeros bytes) y no por la extension, se guardan fuera del codigo con un nombre aleatorio, se sirven con `X-Content-Type-Options: nosniff` y sin cache; limites contra abuso: 5 cuentas nuevas por IP cada hora, 5 comentarios por minuto, 10 eventos al dia, 12 archivos por evento, 100 MB de archivos por usuario y un compartido por evento y usuario; cuerpo maximo de 9 MB para subir archivos y 1 MB para el resto (Caddy), `/tmp` de 64 MB y 512 MB de memoria por contenedor |
+| A04 Diseno inseguro | El filtro de comentarios solo retiene, nunca borra, y un administrador decide; un comentario se oculta solo con denuncias de tres cuentas activas que tengan al menos un dia; la edicion de cuentas lleva un numero de version, asi un administrador no pisa el cambio que otro guardo antes, y siempre queda al menos un administrador activo; separacion en capas, el backend y la base de datos no se exponen; detalle de eventos solo con token; las fotos y videos se reconocen por su firma (primeros bytes) y no por la extension, se guardan fuera del codigo con un nombre aleatorio, se sirven con `X-Content-Type-Options: nosniff` y sin cache; limites contra abuso: 5 cuentas nuevas por IP cada hora, 5 comentarios por minuto, 10 eventos al dia, 12 archivos por evento, 100 MB de archivos por usuario y un compartido por evento y usuario; cuerpo maximo de 9 MB para subir archivos y 1 MB para el resto (Caddy), `/tmp` de 64 MB y 512 MB de memoria por contenedor |
 | A05 Configuracion incorrecta | Sin modo debug ni usuario por defecto de Spring; paginas de error sin stack traces; cabeceras CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy y Permissions-Policy; contenedores sin root, de solo lectura y sin capacidades extra; sin claves en el codigo |
 | A06 Componentes vulnerables | Spring Boot 4.1.2 y `mysql-connector-j` 26.10.0, sin CVE conocidos segun OWASP Dependency-Check, que se ejecuta con `mvn verify` y falla si aparece una vulnerabilidad con CVSS 9 o mas; imagenes base oficiales |
-| A07 Fallas de autenticacion | Mismo mensaje para usuario inexistente o clave incorrecta; bloqueo de 15 minutos tras 5 fallos de una cuenta desde la misma IP o 20 fallos desde una IP, sin dejar fuera al dueno de la cuenta que entra desde otra red; tokens de 30 minutos con emisor verificado; cuentas inactivas no pueden ingresar |
+| A07 Fallas de autenticacion | Mismo mensaje para usuario inexistente o clave incorrecta; bloqueo de 15 minutos tras 5 fallos de una cuenta desde la misma IP o 20 fallos desde una IP, sin dejar fuera al dueno de la cuenta que entra desde otra red; tokens de 30 minutos con emisor verificado; cuentas inactivas no pueden ingresar; al cambiar o desactivar una cuenta sus tokens anteriores dejan de servir |
 | A08 Integridad de software y datos | Tokens firmados con HS256 y algoritmo fijo; dependencias desde Maven Central con el wrapper versionado |
 | A09 Registro y monitoreo | Registro de logins exitosos y fallidos, bloqueos, tokens invalidos y accesos denegados, sin contrasenas ni tokens y con los textos del usuario saneados antes de escribirlos |
 | A10 SSRF | El servidor no descarga URLs que entregue el usuario; el backend solo es alcanzable desde la red interna |
@@ -123,6 +126,16 @@ La tabla agrupa las medidas segun la categoria del OWASP Top 10 2021 que cubren.
 - La API tiene la proteccion CSRF desactivada a proposito. No usa cookies ni sesiones, y el token viaja en el header
   `Authorization`, que el navegador no agrega por su cuenta. Un test comprueba que la API nunca entrega cookies.
   El frontend usa cookie de sesion y mantiene CSRF activo en todos los formularios.
+- El filtro de comentarios trabaja con listas de palabras. Detecta letras separadas, signos entre letras,
+  numeros que imitan letras y letras de otros alfabetos, pero no entiende el contexto. Puede dejar pasar un
+  insulto que no esta en la lista o retener una frase normal, y por eso solo retiene. Una lista de dias escrita
+  con espacios, como 9 10 11 12 13, se lee igual que un celular y queda en revision.
+- La API mide la antiguedad de una cuenta cuando cuenta las denuncias, no cuando se hacen. Un comentario que un
+  administrador ya aprobo no se vuelve a ocultar con denuncias nuevas, que igual aparecen en la vista de
+  denunciados.
+- Si un administrador cambia la clave de `admin`, `ana`, `diego` o `llam` desde el panel, la API deja de
+  reponerla desde las variables de entorno. Para volver a la del entorno se ejecuta
+  `UPDATE usuarios SET clave_cambiada_en = NULL WHERE username = 'admin';` y se reinicia la API.
 
 ## Ejecutar en local
 
@@ -148,20 +161,30 @@ cd backend && ./mvnw test sonar:sonar          # cobertura con JaCoCo y analisis
 ./mvnw dependency-check:check                     # reporte en target/dependency-check-report.html
 ```
 
-## Tests
+## Tests y cobertura
+
+Cada clase de `src/main` tiene su clase de test en `src/test`, con el mismo paquete y el nombre terminado en
+`Test`. JaCoCo mide la cobertura y `verify` falla si las instrucciones o las lineas de un modulo bajan de 90 %,
+o las ramas de 80 %:
 
 ```bash
-cd backend && ./mvnw test
-cd frontend && ./mvnw test
+cd backend && ./mvnw verify      # reporte en target/site/jacoco/index.html
+cd frontend && ./mvnw verify
 ```
 
-Los tests del backend cargan los mismos scripts de `db/` en una base H2 y prueban el login, el bloqueo por
-intentos fallidos, la busqueda con un intento de inyeccion SQL, los permisos por rol, las cabeceras, el registro
-(rol USER aunque se intente enviar otro, clave debil, duplicados, limite por IP), la publicacion de eventos, que
-solo el autor suba fotos, que un HTML disfrazado de PNG se rechace, comentarios, valoraciones y compartidos.
-Los del frontend prueban rutas publicas y privadas, el login contra el backend, que cada sesion use su propio
-token, el cierre de sesion cuando el token expira, CSRF en todos los formularios, que los comentarios se muestren
-escapados y las cabeceras de seguridad.
+- **Backend.** Los servicios, filtros y utilidades se prueban con Mockito. Las pruebas de integracion usan
+  MockMvc y una base H2 que carga los mismos scripts de `db/`. Cubren el login y el bloqueo por intentos, los
+  permisos por rol, la busqueda con un intento de inyeccion SQL, el registro, los eventos, las fotos y videos,
+  los comentarios, el filtro, las denuncias, la cola de moderacion y el panel de cuentas.
+- **Frontend.** El cliente del backend se prueba con `MockRestServiceServer`. Los controladores se prueban con
+  `@WebMvcTest` y la misma cadena de seguridad de la aplicacion, para revisar rutas publicas y privadas, el rol
+  ADMIN, CSRF, la validacion de formularios, los errores de la API, el escape de textos y que la contrasena nunca
+  vuelva en el HTML.
+- **Sesgos y etica.** `SesgosYEticaTest` comprueba que el filtro no retiene comentarios que nombran un genero,
+  una orientacion sexual, un pueblo originario, una nacionalidad, una discapacidad, una religion o una edad, que
+  decide lo mismo con mayusculas, tildes o numeros, y que trata igual a usuarios y administradores. Tambien
+  revisa que el panel nunca muestre la contrasena. Junto con `RegistroFormTest`, acepta nombres con tildes, ñ,
+  apellidos mapuche, guiones o letras de otros alfabetos.
 
 ## Despliegue en la maquina virtual
 
@@ -179,5 +202,8 @@ asi que una base que ya existe se actualiza con la migracion (se puede ejecutar 
 ```bash
 docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < db/migraciones/s5.sql
 ```
+
+La version de las semanas 6 a 8 (panel de cuentas, moderacion y denuncias) se actualiza igual con
+`db/migraciones/s7.sql`, antes de levantar las imagenes nuevas.
 
 En la red de Azure solo estan abiertos el 80 y el 443. SSH acepta conexiones desde una sola IP.
