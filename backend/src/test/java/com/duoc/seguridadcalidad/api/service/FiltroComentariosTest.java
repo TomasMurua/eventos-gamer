@@ -62,6 +62,9 @@ class FiltroComentariosTest {
         assertThat(FiltroComentarios.normalizar("ＩＤＩＯＴＡ")).isEqualTo("idiota");
         assertThat(FiltroComentarios.normalizar("idi\u200Bota")).isEqualTo("idiota");
         assertThat(FiltroComentarios.normalizar("іdіоtа")).isEqualTo("idiota");
+        // Cada letra cirilica y griega que imita una latina
+        assertThat(FiltroComentarios.normalizar("аеіоѕсруххкјԁ αειοτρχκν"))
+                .isEqualTo("aeioscpyxxkjd aeiotpxkv");
     }
 
     @Test

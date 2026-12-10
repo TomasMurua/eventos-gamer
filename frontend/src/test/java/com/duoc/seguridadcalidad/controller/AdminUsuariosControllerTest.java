@@ -273,6 +273,19 @@ class AdminUsuariosControllerTest {
     }
 
     @Test
+    void unRechazoDeValidacionDeLaApiConservaLoEscritoYLaVersion() throws Exception {
+        when(backend.actualizarUsuario(eq(5L), anyMap(), anyString())).thenThrow(new RechazoBackendException(400,
+                "Revisa los datos", Map.of("email", "El correo no es válido")));
+
+        mvc.perform(post("/admin/usuarios/5").with(csrf()).with(admin())
+                        .param("nombre", "Ana Rojas").param("email", "ana@eventosgamer.cl").param("rol", "ADMIN")
+                        .param("activo", "true").param("version", "2"))
+                .andExpect(model().attributeHasFieldErrorCode("form", "email", "api"))
+                .andExpect(model().attribute("form", hasProperty("rol", is("ADMIN"))))
+                .andExpect(model().attribute("form", hasProperty("version", is(2L))));
+    }
+
+    @Test
     void unConflictoQueNoEsDeVersionConservaLoEscrito() throws Exception {
         when(backend.actualizarUsuario(eq(5L), anyMap(), anyString())).thenThrow(new RechazoBackendException(409,
                 "El correo ya está registrado en otra cuenta", Map.of("email", "Ya está en uso")));
