@@ -71,7 +71,8 @@ public class RenovacionToken extends OncePerRequestFilter {
     }
 
     boolean porVencer(SesionUsuario sesion) {
-        return sesion.expiraEn() != null && sesion.expiraEn().minus(MARGEN).isBefore(reloj.instant());
+        return sesion.renovable() && sesion.expiraEn() != null
+                && sesion.expiraEn().minus(MARGEN).isBefore(reloj.instant());
     }
 
     /** Devuelve false si la sesion ya no tiene un token valido. */
@@ -92,6 +93,14 @@ public class RenovacionToken extends OncePerRequestFilter {
             return true;
         }
         if (nuevo.isEmpty()) {
+            if (sesion.expiraEn().isAfter(reloj.instant())) {
+                // El backend no lo renueva (la sesion llego a su maximo de horas o se corto) pero el token todavia
+                // no vence: se sigue con el hasta que el backend lo rechace, sin volver a pedir uno nuevo
+                var igual = new UsernamePasswordAuthenticationToken(sesion.sinRenovacion(), null, auth.getAuthorities());
+                igual.setDetails(auth.getDetails());
+                usar(igual, request, response);
+                return true;
+            }
             log.info("Sesion vencida, se pide ingresar de nuevo: usuario={}", sesion.getName());
             return false;
         }

@@ -3,17 +3,21 @@ package com.duoc.seguridadcalidad.api.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.FilterChain;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -124,6 +128,50 @@ class JwtAuthFilterTest {
 
         assertThat(filtrar("Bearer " + token)).isNull();
         // Ni siquiera se consulta la base de datos
-        org.mockito.Mockito.verifyNoInteractions(usuarios);
+        verifyNoInteractions(usuarios);
+    }
+
+    @Test
+    void reusarUnTokenRenovadoDespuesDeLaGraciaCortaLaSesion() throws Exception {
+        AtomicReference<Instant> ahora = new AtomicReference<>(Instant.now());
+        TokensRevocados revocadosConReloj = new TokensRevocados(new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return ahora.get();
+            }
+        });
+        Usuario ana = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
+        String robado = jwt.generar(ana);
+        var claims = jwt.validar(robado).orElseThrow();
+        String sid = jwt.sesion(claims);
+        // Otra persona ya lo renovo; pasan 31 segundos
+        revocadosConReloj.marcarRenovado(claims.getId(), claims.getExpiration().toInstant());
+        ahora.set(ahora.get().plusSeconds(31));
+        JwtAuthFilter filtro = new JwtAuthFilter(jwt, usuarios, revocadosConReloj);
+
+        // Con el mismo token en otra ruta solo se rechaza
+        MockHttpServletRequest otra = new MockHttpServletRequest("GET", "/api/usuarios/me");
+        otra.addHeader("Authorization", "Bearer " + robado);
+        filtro.doFilter(otra, new MockHttpServletResponse(), mock(FilterChain.class));
+        assertThat(revocadosConReloj.revocado("otro-jti", sid)).isFalse();
+
+        // Pero si se usa para renovar, se corta la sesion completa
+        MockHttpServletRequest renovar = new MockHttpServletRequest("POST", "/api/auth/renovar");
+        renovar.addHeader("Authorization", "Bearer " + robado);
+        filtro.doFilter(renovar, new MockHttpServletResponse(), mock(FilterChain.class));
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(revocadosConReloj.revocado("otro-jti", sid)).isTrue();
+        assertThat(revocadosConReloj.usado(null)).isFalse();
+        verifyNoInteractions(usuarios);
     }
 }

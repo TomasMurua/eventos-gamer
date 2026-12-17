@@ -23,6 +23,15 @@ class SesionUsuarioTest {
         assertThat(sesion.expiraEn()).isNull();
         java.time.Instant vence = java.time.Instant.parse("2026-12-17T22:30:00Z");
         assertThat(new SesionUsuario("ana", "Ana", "USER", "t", vence).expiraEn()).isEqualTo(vence);
+        SesionUsuario conRenovacion = new SesionUsuario("ana", "Ana", "USER", "t", vence);
+        assertThat(conRenovacion.renovable()).isTrue();
+        SesionUsuario sin = conRenovacion.sinRenovacion();
+        assertThat(sin.renovable()).isFalse();
+        assertThat(sin.token()).isEqualTo("t");
+        assertThat(sin.expiraEn()).isEqualTo(vence);
+        assertThat(sin.getName()).isEqualTo("ana");
+        assertThat(sin.nombre()).isEqualTo("Ana");
+        assertThat(sin.rol()).isEqualTo("USER");
     }
 
     @Test

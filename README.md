@@ -148,6 +148,11 @@ La tabla agrupa las medidas segun la categoria del OWASP Top 10 2021 que cubren.
   denunciados.
 - Los tokens revocados se guardan en memoria. Si la API se reinicia, en vez de perder esa lista rechaza todos los
   tokens emitidos antes del arranque: las sesiones abiertas tienen que volver a ingresar.
+- Si la respuesta de una renovacion del token se pierde en la red, el frontend vuelve a renovar con el token anterior
+  y el backend lo toma como un token copiado: corta la sesion y hay que volver a ingresar. Preferimos ese costo a
+  dejar pasar un token robado.
+- Las sesiones cerradas se recuerdan en memoria hasta que vence su maximo de 12 horas. Cada entrada ocupa poco y
+  solo se crea al salir con una cuenta valida, pero no tiene un tope fijo.
 - Las "marcas presentes" de un evento las declara cada empresa; el sitio lo indica junto a la lista. Solo se pueden
   elegir eventos que todavia no ocurren, y si un administrador desactiva la cuenta de la empresa, sus marcas dejan de
   mostrarse.

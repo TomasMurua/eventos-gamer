@@ -65,6 +65,11 @@ public class TokensRevocados {
         }
     }
 
+    /** true si el token ya se cambio por otro o se revoco, aunque todavia este en su gracia. */
+    public boolean usado(String jti) {
+        return jti != null && tokens.containsKey(jti);
+    }
+
     public boolean revocado(String jti, String sid) {
         if (sid != null && sesiones.containsKey(sid)) {
             return true;

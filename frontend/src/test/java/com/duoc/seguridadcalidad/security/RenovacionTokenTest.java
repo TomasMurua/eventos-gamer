@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -105,6 +106,21 @@ class RenovacionTokenTest {
 
         verify(backend, never()).renovar(any());
         assertThat(actual().token()).isEqualTo("jwt-2");
+    }
+
+    @Test
+    void siNoLoRenuevaPeroTodaviaValeSigueSinPedirOtro() throws Exception {
+        conSesion(auth("jwt-1", AHORA.plusSeconds(300)));
+        when(backend.renovar("jwt-1")).thenReturn(Optional.empty());
+
+        filtro.doFilter(request, response, chain);
+        filtro.doFilter(request, response, chain);
+
+        verify(chain, times(2)).doFilter(request, response);
+        assertThat(actual().token()).isEqualTo("jwt-1");
+        assertThat(actual().renovable()).isFalse();
+        verify(backend, times(1)).renovar("jwt-1");
+        assertThat(sesionHttp.isInvalid()).isFalse();
     }
 
     @Test

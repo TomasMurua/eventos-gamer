@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -60,7 +61,8 @@ public class EmpresaService {
         return MarcaDto.de(propia(empresa(username), id));
     }
 
-    @Transactional
+    // READ COMMITTED: despues de esperar el bloqueo, el conteo ve lo que otra transaccion ya guardo
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public MarcaDto crear(String username, MarcaRequest r) {
         Usuario empresa = empresa(username);
         // Bloquea la fila de la empresa: dos altas simultaneas no pueden saltarse el maximo de marcas

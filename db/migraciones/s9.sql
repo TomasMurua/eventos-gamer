@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS marca_eventos (
 -- Datos de demostracion: se cargan una sola vez, la primera vez que corre la migracion (cuando todavia no existe la
 -- cuenta neonbyte). Si despues la empresa borra o cambia sus marcas, volver a correr el script no las recrea.
 -- La cuenta neonbyte usa la misma clave que la cuenta de prueba ana.
+-- Todo el bloque va en una transaccion: si se corta a la mitad, no queda una demo incompleta que despues no se repare
+START TRANSACTION;
 SET @demo := (SELECT COUNT(*) = 0 FROM usuarios WHERE username = 'neonbyte');
 
 INSERT INTO usuarios (username, email, nombre, password_hash, rol, avatar)
@@ -102,6 +104,8 @@ WHERE b.empresa_id = @neonbyte AND b.marca = 'NeonByte' AND e.id IN (6, 7, 10);
 INSERT IGNORE INTO marca_eventos (banner_id, evento_id)
 SELECT b.id, e.id FROM banners b, eventos e
 WHERE b.empresa_id = @neonbyte AND b.marca = 'NeonByte Audio' AND e.id IN (6, 9);
+
+COMMIT;
 
 -- Servicios y expositores de los eventos iniciales (solo los que todavia no tienen expositores)
 UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,
