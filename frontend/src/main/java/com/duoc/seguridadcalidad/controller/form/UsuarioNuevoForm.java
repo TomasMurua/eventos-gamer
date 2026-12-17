@@ -9,7 +9,7 @@ import java.util.Map;
 public class UsuarioNuevoForm extends RegistroForm {
 
     @NotBlank(message = "Elige un rol")
-    @Pattern(regexp = "^(USER|ADMIN)$", message = "El rol debe ser Usuario o Administrador")
+    @Pattern(regexp = "^(USER|ADMIN|EMPRESA)$", message = "El rol debe ser Usuario, Empresa o Administrador")
     private String rol = "USER";
 
     @Override

@@ -11,7 +11,7 @@ class UsuarioDtoTest {
     void copiaElPerfilSinElHash() {
         Usuario u = new Usuario("ana", "ana@correo.cl", "Ana Rojas", "hash-secreto", "USER");
         UsuarioDto dto = UsuarioDto.de(u);
-        assertThat(dto).isEqualTo(new UsuarioDto("ana", "ana@correo.cl", "Ana Rojas", "USER", null));
+        assertThat(dto).isEqualTo(new UsuarioDto("ana", "ana@correo.cl", "Ana Rojas", "USER", null, "control", true, true));
         assertThat(dto.toString()).doesNotContain("hash-secreto");
     }
 }

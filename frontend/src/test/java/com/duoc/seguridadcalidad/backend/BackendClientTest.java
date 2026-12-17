@@ -223,7 +223,8 @@ class BackendClientTest {
         servidor.expect(requestTo(API + "/api/usuarios/me"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, BEARER))
                 .andRespond(withSuccess("{\"username\":\"ana\",\"email\":\"ana@eventosgamer.cl\",\"nombre\":\"Ana Rojas\","
-                        + "\"rol\":\"USER\",\"juegosInteres\":\"Tekken 8\"}", MediaType.APPLICATION_JSON));
+                        + "\"rol\":\"USER\",\"juegosInteres\":\"Tekken 8\",\"avatar\":\"corona\",\"notifEventos\":true,"
+                        + "\"notifComentarios\":false}", MediaType.APPLICATION_JSON));
 
         assertThat(cliente.yo(TOKEN).juegosInteres()).isEqualTo("Tekken 8");
     }
@@ -728,5 +729,106 @@ class BackendClientTest {
         assertThatThrownBy(() -> cliente.compartir(1L, null, TOKEN))
                 .isInstanceOf(RechazoBackendException.class)
                 .hasMessage("Ya compartiste este evento");
+    }
+
+    static final String MARCA_JSON = """
+            {"id":3,"marca":"NeonByte","mensaje":"Periféricos","rubro":"Tecnología","activo":true,"enInicio":true,
+             "enBusqueda":false,"enEventos":true,"eventos":[{"id":6,"nombre":"Feria Retro","fechaHora":"2026-12-19T11:00:00"}]}
+            """;
+
+    @Test
+    void renovarCambiaElTokenOVuelveVacioSiLaSesionVencio() {
+        servidor.expect(requestTo(API + "/api/auth/renovar"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, BEARER))
+                .andRespond(withSuccess("{\"token\":\"jwt-nuevo\",\"tipo\":\"Bearer\",\"expiraEnSegundos\":1800,"
+                        + "\"username\":\"ana\",\"nombre\":\"Ana\",\"rol\":\"USER\"}", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/auth/renovar")).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThat(cliente.renovar(TOKEN)).hasValueSatisfying(r -> assertThat(r.token()).isEqualTo("jwt-nuevo"));
+        assertThat(cliente.renovar(TOKEN)).isEmpty();
+    }
+
+    @Test
+    void salirRevocaElTokenEnElBackend() {
+        servidor.expect(requestTo(API + "/api/auth/salir"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, BEARER))
+                .andRespond(withNoContent());
+        cliente.salir(TOKEN);
+    }
+
+    @Test
+    void perfilYAvisos() {
+        servidor.expect(requestTo(API + "/api/usuarios/me"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"avatar\":\"nave\"}"))
+                .andRespond(withSuccess("{\"username\":\"ana\",\"email\":\"a@c.cl\",\"nombre\":\"Ana\",\"rol\":\"USER\","
+                        + "\"juegosInteres\":null,\"avatar\":\"nave\",\"notifEventos\":true,\"notifComentarios\":true}",
+                        MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/usuarios/me"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"status\":400,\"mensaje\":\"Elige uno de los avatares de la lista\"}"));
+        servidor.expect(requestTo(API + "/api/usuarios/me/avisos"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, BEARER))
+                .andRespond(withSuccess("[{\"tipo\":\"EVENTO\",\"texto\":\"Próximo evento de Celeste\",\"eventoId\":9,"
+                        + "\"evento\":\"Maratón\",\"fecha\":\"2026-12-27T12:00:00\"}]", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/usuarios/me/avisos")).andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.actualizarPerfil(Map.of("avatar", "nave"), TOKEN).avatar()).isEqualTo("nave");
+        assertThatThrownBy(() -> cliente.actualizarPerfil(Map.of("avatar", "x"), TOKEN))
+                .isInstanceOf(RechazoBackendException.class).hasMessageContaining("avatares");
+        assertThat(cliente.avisos(TOKEN)).singleElement().satisfies(a -> assertThat(a.eventoId()).isEqualTo(9L));
+        assertThat(cliente.avisos(TOKEN)).isEmpty();
+    }
+
+    @Test
+    void publicidadPorSeccionEsPublica() {
+        servidor.expect(requestTo(API + "/api/publicidad?seccion=BUSQUEDA"))
+                .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+                .andRespond(withSuccess("[{\"marca\":\"NeonByte\",\"mensaje\":\"Periféricos\",\"rubro\":\"Tecnología\"}]",
+                        MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/publicidad?seccion=INICIO")).andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.publicidad("BUSQUEDA")).extracting(Dtos.Banner::marca).containsExactly("NeonByte");
+        assertThat(cliente.publicidad("INICIO")).isEmpty();
+    }
+
+    @Test
+    void marcasDeLaEmpresa() {
+        servidor.expect(requestTo(API + "/api/empresa/marcas")).andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, BEARER))
+                .andRespond(withSuccess("[" + MARCA_JSON + "]", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/empresa/marcas")).andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/empresa/marcas/3")).andRespond(withSuccess(MARCA_JSON, MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/empresa/marcas/4")).andRespond(withResourceNotFound());
+        servidor.expect(requestTo(API + "/api/empresa/marcas")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("{\"marca\":\"NeonByte\"}"))
+                .andRespond(withSuccess(MARCA_JSON, MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/empresa/marcas/3")).andExpect(method(HttpMethod.PUT))
+                .andRespond(withSuccess(MARCA_JSON, MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(API + "/api/empresa/marcas/3")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withNoContent());
+
+        assertThat(cliente.marcas(TOKEN)).singleElement().satisfies(m -> {
+            assertThat(m.marca()).isEqualTo("NeonByte");
+            assertThat(m.eventos()).extracting(Dtos.MarcaEvento::id).containsExactly(6L);
+        });
+        assertThat(cliente.marcas(TOKEN)).isEmpty();
+        assertThat(cliente.marca(3L, TOKEN)).isPresent();
+        assertThat(cliente.marca(4L, TOKEN)).isEmpty();
+        assertThat(cliente.crearMarca(Map.of("marca", "NeonByte"), TOKEN).id()).isEqualTo(3L);
+        assertThat(cliente.actualizarMarca(3L, Map.of("marca", "NeonByte"), TOKEN).enEventos()).isTrue();
+        cliente.eliminarMarca(3L, TOKEN);
+    }
+
+    @Test
+    void registroDeEmpresaUsaSuPropiaRuta() {
+        servidor.expect(requestTo(API + "/api/auth/registro-empresa"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Forwarded-For", "203.0.113.9"))
+                .andRespond(withSuccess("{\"username\":\"pixelco\",\"nombre\":\"Pixel Co\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.registrarEmpresa(Map.of("username", "pixelco"), "203.0.113.9").nombre()).isEqualTo("Pixel Co");
     }
 }

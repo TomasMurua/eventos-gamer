@@ -7,6 +7,7 @@ import com.duoc.seguridadcalidad.api.model.Usuario;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
 
@@ -14,15 +15,15 @@ class JwtServiceTest {
 
     static final String SECRETO = "clave-de-pruebas-que-tiene-mas-de-32-bytes-de-largo";
 
-    final JwtService jwt = new JwtService(SECRETO, 30);
+    final JwtService jwt = new JwtService(SECRETO, 30, 12);
     final Usuario ana = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
 
     @Test
     void noArrancaSinUnSecretoLargo() {
-        assertThatThrownBy(() -> new JwtService("corto", 30)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> new JwtService("corto", 30, 12)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("JWT_SECRET");
-        assertThatThrownBy(() -> new JwtService(null, 30)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new JwtService("", 30)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtService(null, 30, 12)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtService("", 30, 12)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -44,9 +45,9 @@ class JwtServiceTest {
         assertThat(jwt.validar("no-es-un-token")).isEmpty();
         assertThat(jwt.validar("")).isEmpty();
         // Firmado con otra clave
-        assertThat(new JwtService(SECRETO + "-otra", 30).validar(token)).isEmpty();
+        assertThat(new JwtService(SECRETO + "-otra", 30, 12).validar(token)).isEmpty();
         // Vencido
-        assertThat(jwt.validar(new JwtService(SECRETO, -1).generar(ana))).isEmpty();
+        assertThat(jwt.validar(new JwtService(SECRETO, -1, 12).generar(ana))).isEmpty();
         // Misma clave pero otro emisor
         String otroEmisor = Jwts.builder().issuer("otro").subject("ana").issuedAt(new Date())
                 .signWith(Keys.hmacShaKeyFor(SECRETO.getBytes(StandardCharsets.UTF_8))).compact();
@@ -54,5 +55,40 @@ class JwtServiceTest {
         // Sin firma (alg none)
         String sinFirma = Jwts.builder().issuer(JwtService.EMISOR).subject("admin").compact();
         assertThat(jwt.validar(sinFirma)).isEmpty();
+    }
+
+    @Test
+    void renuevaDentroDeLaMismaSesionConservandoElInicio() {
+        var anterior = jwt.validar(jwt.generar(ana)).orElseThrow();
+        var renovado = jwt.renovar(anterior, ana).orElseThrow();
+        var claims = jwt.validar(renovado.token()).orElseThrow();
+
+        assertThat(claims.getId()).isNotEqualTo(anterior.getId());
+        assertThat(claims.get(JwtService.INICIO_SESION, Long.class))
+                .isEqualTo(anterior.get(JwtService.INICIO_SESION, Long.class));
+        assertThat(renovado.expiraEnSegundos()).isBetween(1790L, 1800L);
+    }
+
+    @Test
+    void noRenuevaSinInicioNiPasadoElMaximoDeLaSesion() {
+        var sinInicio = Jwts.claims().subject("ana").build();
+        assertThat(jwt.renovar(sinInicio, ana)).isEmpty();
+
+        long haceTreceHoras = Instant.now().minusSeconds(13 * 3600).getEpochSecond();
+        var vieja = Jwts.claims().subject("ana").add(JwtService.INICIO_SESION, haceTreceHoras).build();
+        assertThat(jwt.renovar(vieja, ana)).isEmpty();
+    }
+
+    @Test
+    void elTokenRenovadoNoPasaDelMaximoDeLaSesion() {
+        // Sesion que empezo hace 11 horas y 50 minutos: el token nuevo dura solo 10 minutos
+        long inicio = Instant.now().minusSeconds(11 * 3600 + 50 * 60).getEpochSecond();
+        var claims = Jwts.claims().subject("ana").add(JwtService.INICIO_SESION, inicio).build();
+
+        var renovado = jwt.renovar(claims, ana).orElseThrow();
+
+        assertThat(renovado.expiraEnSegundos()).isBetween(590L, 600L);
+        assertThat(jwt.validar(renovado.token()).orElseThrow().getExpiration().toInstant())
+                .isBeforeOrEqualTo(Instant.ofEpochSecond(inicio).plusSeconds(12 * 3600));
     }
 }

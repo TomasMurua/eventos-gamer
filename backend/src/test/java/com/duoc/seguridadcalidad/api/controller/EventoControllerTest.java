@@ -8,6 +8,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.duoc.seguridadcalidad.api.dto.BannerDto;
+import com.duoc.seguridadcalidad.api.model.SeccionSitio;
+import java.util.List;
 import com.duoc.seguridadcalidad.api.dto.ComentarioRequest;
 import com.duoc.seguridadcalidad.api.dto.CompartirRequest;
 import com.duoc.seguridadcalidad.api.dto.DenunciaRequest;
@@ -133,5 +136,13 @@ class EventoControllerTest {
         verify(comunidad).compartir(1L, "ana", "Vamos");
         verify(eventos).portada();
         verify(eventos).filtros();
+    }
+
+    @Test
+    void publicidadPorSeccion() {
+        var aviso = new BannerDto("NeonByte", "Periféricos", "Tecnología");
+        when(eventos.publicidad(SeccionSitio.BUSQUEDA)).thenReturn(List.of(aviso));
+        assertThat(controller.publicidad(SeccionSitio.BUSQUEDA))
+                .containsExactly(aviso);
     }
 }

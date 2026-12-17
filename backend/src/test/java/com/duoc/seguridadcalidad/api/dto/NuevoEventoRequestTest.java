@@ -11,7 +11,8 @@ class NuevoEventoRequestTest {
 
     static NuevoEventoRequest evento(LocalDateTime fecha, Integer cupos) {
         return new NuevoEventoRequest("Torneo", "Tekken 8", "Torneo", Modalidad.PRESENCIAL, "Chile", "Talca", fecha,
-                "Gimnasio", null, "Club", "Resumen", "Descripcion", "Requisitos", "Inscripcion", cupos);
+                "Gimnasio", null, "Club", "Resumen", "Descripcion", "Requisitos", "Inscripcion", cupos,
+                null, null, null, null, null);
     }
 
     @Test

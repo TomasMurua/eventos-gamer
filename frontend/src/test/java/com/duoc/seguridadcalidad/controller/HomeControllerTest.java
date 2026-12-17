@@ -50,7 +50,7 @@ class HomeControllerTest {
     @ValueSource(strings = {"/", "/home", "/recetas", "/eventos"})
     void portadaEsPublicaEnTodasSusRutas(String ruta) throws Exception {
         when(backend.portada()).thenReturn(new Portada(List.of(COPA), List.of(FEST), List.of(FEST), List.of(BANNER),
-                List.of()));
+                List.of(), List.of()));
 
         mvc.perform(get(ruta))
                 .andExpect(status().isOk())
@@ -67,7 +67,7 @@ class HomeControllerTest {
     void portadaMuestraElMuroDeLaComunidad() throws Exception {
         when(backend.portada()).thenReturn(new Portada(List.of(FEST), List.of(), List.of(), List.of(),
                 List.of(new Compartido(1L, "Santiago Gaming Fest 2026", "diego", "¡Nos vemos ahí!",
-                        LocalDateTime.of(2026, 11, 2, 18, 0)))));
+                        LocalDateTime.of(2026, 11, 2, 18, 0))), List.of()));
 
         mvc.perform(get("/eventos"))
                 .andExpect(status().isOk())
@@ -78,7 +78,7 @@ class HomeControllerTest {
 
     @Test
     void portadaSinMuroUsaUnaListaVacia() throws Exception {
-        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), null));
+        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), null, List.of()));
 
         mvc.perform(get("/eventos"))
                 .andExpect(status().isOk())
@@ -88,7 +88,7 @@ class HomeControllerTest {
 
     @Test
     void portadaConSesionOfrecePublicarEnVezDeIngresar() throws Exception {
-        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of()));
+        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         mvc.perform(get("/eventos").with(usuario("ana")))
                 .andExpect(content().string(containsString("Publicar un evento")))
@@ -109,5 +109,19 @@ class HomeControllerTest {
     void loginTrasExpirarLaSesionLoExplica() throws Exception {
         mvc.perform(get("/login").param("expirada", ""))
                 .andExpect(content().string(containsString("Tu sesión expiró")));
+    }
+
+    @Test
+    void portadaMuestraLosProximosEventos() throws Exception {
+        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(COPA)));
+        mvc.perform(get("/eventos"))
+                .andExpect(model().attribute("proximos", contains(COPA)))
+                .andExpect(content().string(containsString("Próximos eventos")));
+
+        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of(), null));
+        mvc.perform(get("/eventos"))
+                .andExpect(model().attribute("proximos", empty()))
+                .andExpect(content().string(not(containsString("Próximos eventos"))));
     }
 }

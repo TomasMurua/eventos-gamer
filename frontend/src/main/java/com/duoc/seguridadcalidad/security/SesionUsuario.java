@@ -2,27 +2,36 @@ package com.duoc.seguridadcalidad.security;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.Instant;
 import org.springframework.security.core.AuthenticatedPrincipal;
 
 /**
- * Usuario autenticado, guardado en la sesion HTTP de cada persona junto con su token JWT.
- * Asi cada sesion usa solo su propio token para llamar a las API privadas del backend.
+ * Usuario autenticado, guardado en la sesion HTTP de cada persona junto con su token JWT y la hora en que vence.
+ * Asi cada sesion usa solo su propio token para llamar a las API privadas del backend, y el token nunca llega al
+ * navegador.
  */
 public final class SesionUsuario implements AuthenticatedPrincipal, Serializable {
 
     @Serial
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private final String username;
     private final String nombre;
     private final String rol;
     private final String token;
+    private final Instant expiraEn;
 
-    public SesionUsuario(String username, String nombre, String rol, String token) {
+    public SesionUsuario(String username, String nombre, String rol, String token, Instant expiraEn) {
         this.username = username;
         this.nombre = nombre;
         this.rol = rol;
         this.token = token;
+        this.expiraEn = expiraEn;
+    }
+
+    /** Sesion sin hora de vencimiento conocida: su token no se renueva. */
+    public SesionUsuario(String username, String nombre, String rol, String token) {
+        this(username, nombre, rol, token, null);
     }
 
     @Override
@@ -40,6 +49,10 @@ public final class SesionUsuario implements AuthenticatedPrincipal, Serializable
 
     public String token() {
         return token;
+    }
+
+    public Instant expiraEn() {
+        return expiraEn;
     }
 
     /** No incluye el token, para que nunca termine en un log. */

@@ -949,3 +949,32 @@ legend + * { clear: both; }
 .denunciar summary { cursor: pointer; font-weight: 600; font-size: .9375rem; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
 .form-denuncia { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
 .form-denuncia select { width: auto; min-height: 2.25rem; }
+.campo-motivo { display: flex; align-items: center; gap: .5rem; }
+
+/* ---------- Perfil, avisos y avatares ---------- */
+.perfil-cabecera { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; }
+.perfil-cabecera .titulo-pagina { margin: 0; }
+.perfil-usuario { margin: .25rem 0 0; font-weight: 700; color: var(--tinta-oscura); }
+.avatar { border: var(--trazo-grueso) solid var(--tinta); border-radius: 50%; background: var(--papel-claro); }
+.avisos-perfil { list-style: none; margin: 0; padding: 0; border-top: var(--trazo) solid var(--tinta); }
+.aviso-perfil {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+    padding: .875rem 0; border-bottom: 1px solid var(--tinta);
+}
+.aviso-perfil .etiqueta { margin: 0; }
+.aviso-perfil time { margin-left: auto; font-size: .9375rem; color: var(--tinta-oscura); }
+.avatares { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .75rem; border: 0; padding: 0; margin: 0; }
+.avatares legend, .opciones legend { font-weight: 700; margin-bottom: .5rem; }
+.avatar-opcion {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: .375rem;
+    padding: .625rem; border: var(--trazo) solid var(--tinta); background: var(--papel-claro); cursor: pointer;
+}
+.avatar-opcion input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.avatar-opcion:has(input:checked) { background: var(--amarillo); border-color: var(--tinta-oscura); }
+.avatar-opcion:has(input:focus-visible) { outline: var(--trazo-grueso) solid var(--tinta); outline-offset: 3px; }
+.opciones { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.opcion { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; }
+.opcion input { width: 1.25rem; height: 1.25rem; accent-color: var(--tinta); }
+.lista-servicios { margin: 0; padding-left: 1.25rem; }
+.lista-servicios li::marker { content: "✓  "; color: var(--tinta); font-weight: 700; }
+.titulo-con-accion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }

@@ -15,7 +15,7 @@ public record ActualizarUsuarioRequest(
         @NotBlank @Email @Size(max = 120)
         String email,
 
-        @NotBlank @Pattern(regexp = "^(USER|ADMIN)$", message = "debe ser USER o ADMIN")
+        @NotBlank @Pattern(regexp = "^(USER|ADMIN|EMPRESA)$", message = "debe ser USER, ADMIN o EMPRESA")
         String rol,
 
         @NotNull

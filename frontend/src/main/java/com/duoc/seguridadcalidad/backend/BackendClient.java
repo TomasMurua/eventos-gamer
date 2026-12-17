@@ -1,5 +1,7 @@
 package com.duoc.seguridadcalidad.backend;
 
+import com.duoc.seguridadcalidad.backend.Dtos.Aviso;
+import com.duoc.seguridadcalidad.backend.Dtos.Banner;
 import com.duoc.seguridadcalidad.backend.Dtos.ColaModeracion;
 import com.duoc.seguridadcalidad.backend.Dtos.Comentario;
 import com.duoc.seguridadcalidad.backend.Dtos.DenunciaRespuesta;
@@ -8,6 +10,7 @@ import com.duoc.seguridadcalidad.backend.Dtos.EventoDetalle;
 import com.duoc.seguridadcalidad.backend.Dtos.EventoResumen;
 import com.duoc.seguridadcalidad.backend.Dtos.Filtros;
 import com.duoc.seguridadcalidad.backend.Dtos.LoginResponse;
+import com.duoc.seguridadcalidad.backend.Dtos.Marca;
 import com.duoc.seguridadcalidad.backend.Dtos.Medio;
 import com.duoc.seguridadcalidad.backend.Dtos.Portada;
 import com.duoc.seguridadcalidad.backend.Dtos.RegistroResponse;
@@ -81,6 +84,29 @@ public class BackendClient {
         }
     }
 
+    /**
+     * Cambia el token vigente por uno nuevo de la misma sesion. Devuelve vacio si el backend lo rechaza (sesion
+     * vencida, revocada o que paso el maximo de horas): en ese caso hay que volver a ingresar.
+     */
+    public Optional<LoginResponse> renovar(String token) {
+        try {
+            return Optional.ofNullable(http.post().uri("/api/auth/renovar")
+                    .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                    .retrieve()
+                    .body(LoginResponse.class));
+        } catch (HttpClientErrorException.Unauthorized e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Revoca el token en el backend al cerrar sesion. */
+    public void salir(String token) {
+        http.post().uri("/api/auth/salir")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public Portada portada() {
         return http.get().uri("/api/portada").retrieve().body(Portada.class);
     }
@@ -124,6 +150,76 @@ public class BackendClient {
                 .header(HttpHeaders.AUTHORIZATION, BEARER + token)
                 .retrieve()
                 .body(Usuario.class);
+    }
+
+    public Usuario actualizarPerfil(Map<String, ?> datos, String token) {
+        return conRechazos(() -> http.put().uri("/api/usuarios/me")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(datos)
+                .retrieve()
+                .body(Usuario.class));
+    }
+
+    public List<Aviso> avisos(String token) {
+        Aviso[] resultado = http.get().uri("/api/usuarios/me/avisos")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .body(Aviso[].class);
+        return resultado == null ? List.of() : Arrays.asList(resultado);
+    }
+
+    /** Publica: avisos de las marcas que eligieron una seccion del sitio (INICIO, BUSQUEDA o EVENTOS). */
+    public List<Banner> publicidad(String seccion) {
+        Banner[] resultado = http.get().uri("/api/publicidad?seccion={s}", seccion)
+                .retrieve()
+                .body(Banner[].class);
+        return resultado == null ? List.of() : Arrays.asList(resultado);
+    }
+
+    /** Solo EMPRESA: marcas de la empresa del token. */
+    public List<Marca> marcas(String token) {
+        Marca[] resultado = http.get().uri("/api/empresa/marcas")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .body(Marca[].class);
+        return resultado == null ? List.of() : Arrays.asList(resultado);
+    }
+
+    public Optional<Marca> marca(Long id, String token) {
+        try {
+            return Optional.ofNullable(http.get().uri("/api/empresa/marcas/{id}", id)
+                    .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                    .retrieve()
+                    .body(Marca.class));
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
+    }
+
+    public Marca crearMarca(Map<String, ?> datos, String token) {
+        return conRechazos(() -> http.post().uri("/api/empresa/marcas")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(datos)
+                .retrieve()
+                .body(Marca.class));
+    }
+
+    public Marca actualizarMarca(Long id, Map<String, ?> datos, String token) {
+        return conRechazos(() -> http.put().uri("/api/empresa/marcas/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(datos)
+                .retrieve()
+                .body(Marca.class));
+    }
+
+    public void eliminarMarca(Long id, String token) {
+        http.delete().uri("/api/empresa/marcas/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + token)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     /** Solo ADMIN: cuentas registradas, filtradas por el texto buscado (si hay). */
@@ -210,7 +306,15 @@ public class BackendClient {
     }
 
     public RegistroResponse registrar(Map<String, String> datos, String ipCliente) {
-        return conRechazos(() -> http.post().uri("/api/auth/registro")
+        return crearCuenta("/api/auth/registro", datos, ipCliente);
+    }
+
+    public RegistroResponse registrarEmpresa(Map<String, String> datos, String ipCliente) {
+        return crearCuenta("/api/auth/registro-empresa", datos, ipCliente);
+    }
+
+    private RegistroResponse crearCuenta(String ruta, Map<String, String> datos, String ipCliente) {
+        return conRechazos(() -> http.post().uri(ruta)
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(h -> {
                     if (ipCliente != null) {

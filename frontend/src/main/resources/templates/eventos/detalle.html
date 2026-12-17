@@ -84,6 +84,12 @@
 
                 <h2>Organiza</h2>
                 <p th:text="${evento.organizador()}">Organizador</p>
+
+                <h2>Principales expositores</h2>
+                <ul class="lista-simple" th:unless="${#lists.isEmpty(evento.expositores())}">
+                    <li th:each="x : ${evento.expositores()}" th:text="${x}">Estudio Pudú Games</li>
+                </ul>
+                <p th:if="${#lists.isEmpty(evento.expositores())}">El organizador todavía no confirma expositores.</p>
             </div>
 
             <aside class="como-llegar" aria-labelledby="titulo-llegar">
@@ -93,6 +99,22 @@
                     <a th:href="${evento.enlaceAcceso()}" th:text="${evento.enlaceAcceso()}" rel="noopener noreferrer" target="_blank">enlace</a>
                 </p>
                 <p th:if="${evento.online()}" th:text="${'Transmite desde ' + evento.pais()}">País</p>
+
+                <h3>Servicios disponibles</h3>
+                <ul class="lista-servicios" th:unless="${#lists.isEmpty(evento.serviciosDisponibles())}">
+                    <li th:each="sv : ${evento.serviciosDisponibles()}" th:text="${sv}">Estacionamiento</li>
+                </ul>
+                <p th:if="${#lists.isEmpty(evento.serviciosDisponibles())}">Sin servicios informados</p>
+
+                <th:block th:unless="${#lists.isEmpty(evento.marcasPresentes())}">
+                    <h3>Marcas presentes</h3>
+                    <ul class="lista-simple">
+                        <li th:each="m : ${evento.marcasPresentes()}">
+                            <strong th:text="${m.marca()}">NeonByte</strong>
+                            <span th:text="${'· ' + m.rubro()}">· Periféricos</span>
+                        </li>
+                    </ul>
+                </th:block>
 
                 <h3>Interés</h3>
                 <p th:text="${evento.popularidad() + ' personas interesadas'}">980 personas interesadas</p>
@@ -165,13 +187,14 @@
                             <summary>Denunciar</summary>
                             <form method="post" class="form-denuncia"
                                   th:action="@{/eventos/{id}/comentarios/{c}/denunciar(id=${evento.id()},c=${c.id()})}">
-                                <label th:for="${'motivo-' + c.id()}">Motivo</label>
-                                <select th:id="${'motivo-' + c.id()}" name="motivo" required>
-                                    <option value="OFENSIVO">Lenguaje ofensivo, insultos o acoso</option>
-                                    <option value="ILEGAL">Contenido ilegal</option>
-                                    <option value="SPAM">Spam o publicidad</option>
-                                    <option value="OTRO">Otro motivo</option>
-                                </select>
+                                <label class="campo-motivo">Motivo
+                                    <select name="motivo" required>
+                                        <option value="OFENSIVO">Lenguaje ofensivo, insultos o acoso</option>
+                                        <option value="ILEGAL">Contenido ilegal</option>
+                                        <option value="SPAM">Spam o publicidad</option>
+                                        <option value="OTRO">Otro motivo</option>
+                                    </select>
+                                </label>
                                 <button type="submit" class="boton boton-chico boton-linea">Enviar denuncia</button>
                             </form>
                         </details>
@@ -191,6 +214,8 @@
         </section>
     </article>
 </main>
+
+<section th:replace="~{fragments :: publicidad(${evento.publicidad()}, 'Marcas que acompañan a la comunidad')}"></section>
 
 <footer th:replace="~{fragments :: footer}"></footer>
 </body>

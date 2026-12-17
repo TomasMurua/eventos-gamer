@@ -42,4 +42,22 @@ class UsuarioTest {
         assertThat(u.getPasswordHash()).isEqualTo("nuevo");
         assertThat(u.getClaveCambiadaEn()).isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0, 1));
     }
+
+    @Test
+    void perfilConAvatarYAvisos() {
+        Usuario u = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
+        assertThat(u.getAvatar()).isEqualTo(Avatares.POR_DEFECTO);
+        assertThat(u.isNotifEventos()).isTrue();
+        assertThat(u.isNotifComentarios()).isTrue();
+        assertThat(u.esEmpresa()).isFalse();
+
+        u.actualizarPerfil("Ana María", "Celeste", "corona", false, true);
+
+        assertThat(u.getNombre()).isEqualTo("Ana María");
+        assertThat(u.getJuegosInteres()).isEqualTo("Celeste");
+        assertThat(u.getAvatar()).isEqualTo("corona");
+        assertThat(u.isNotifEventos()).isFalse();
+        assertThat(u.isNotifComentarios()).isTrue();
+        assertThat(new Usuario("neon", "n@correo.cl", "Neon", "hash", "EMPRESA").esEmpresa()).isTrue();
+    }
 }

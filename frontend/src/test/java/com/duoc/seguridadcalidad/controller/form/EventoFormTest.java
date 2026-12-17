@@ -44,7 +44,7 @@ class EventoFormTest {
 
         assertThat(datos).containsOnlyKeys("nombre", "videojuego", "categoria", "modalidad", "pais", "ciudad",
                 "fechaHora", "ubicacion", "enlaceAcceso", "organizador", "resumen", "descripcion", "requisitos",
-                "inscripcion", "cupos");
+                "inscripcion", "cupos", "estacionamiento", "locomocion", "comida", "alojamiento", "expositores");
         assertThat(datos)
                 .containsEntry("modalidad", "PRESENCIAL")
                 .containsEntry("ciudad", "Viña del Mar")
@@ -149,5 +149,24 @@ class EventoFormTest {
 
         assertThat(camposInvalidos(form)).containsExactlyInAnyOrder("nombre", "ciudad", "ubicacion", "enlaceAcceso",
                 "resumen", "descripcion");
+    }
+
+    @Test
+    void enviaLosServiciosYLosExpositores() {
+        EventoForm form = valido();
+        form.setEstacionamiento(true);
+        form.setLocomocion(true);
+        form.setComida(false);
+        form.setAlojamiento(true);
+        form.setExpositores("Estudio Pudú\nClub Retro");
+        assertThat(form.isEstacionamiento()).isTrue();
+        assertThat(form.isLocomocion()).isTrue();
+        assertThat(form.isComida()).isFalse();
+        assertThat(form.isAlojamiento()).isTrue();
+        assertThat(form.getExpositores()).contains("Club Retro");
+        assertThat(form.paraApi()).containsEntry("estacionamiento", true).containsEntry("comida", false)
+                .containsEntry("alojamiento", true).containsEntry("expositores", "Estudio Pudú\nClub Retro");
+        form.setExpositores("x".repeat(501));
+        assertThat(Validacion.camposInvalidos(form)).contains("expositores");
     }
 }

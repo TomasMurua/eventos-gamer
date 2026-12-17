@@ -157,7 +157,7 @@ class AdminUsuarioControllerTest {
         mvc.perform(post("/api/admin/usuarios").header(HttpHeaders.AUTHORIZATION, admin)
                         .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(cuenta)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errores.rol").value("debe ser USER o ADMIN"));
+                .andExpect(jsonPath("$.errores.rol").value("debe ser USER, ADMIN o EMPRESA"));
     }
 
     @Test

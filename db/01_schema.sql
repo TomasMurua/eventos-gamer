@@ -3,6 +3,7 @@ SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS eventos_gamer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE eventos_gamer;
 
+DROP TABLE IF EXISTS marca_eventos;
 DROP TABLE IF EXISTS evento_compartidos;
 DROP TABLE IF EXISTS evento_valoraciones;
 DROP TABLE IF EXISTS comentario_denuncias;
@@ -21,6 +22,10 @@ CREATE TABLE usuarios (
     password_hash  VARCHAR(100) NOT NULL,
     rol            VARCHAR(20)  NOT NULL,
     juegos_interes VARCHAR(255) NULL,
+    -- Perfil: avatar elegido de la lista del sitio y avisos que la persona quiere ver al entrar
+    avatar            VARCHAR(20) NOT NULL DEFAULT 'control',
+    notif_eventos     BOOLEAN     NOT NULL DEFAULT TRUE,
+    notif_comentarios BOOLEAN     NOT NULL DEFAULT TRUE,
     activo         BOOLEAN      NOT NULL DEFAULT TRUE,
     creado_en      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     -- Ultimo cambio de contrasena (UTC): los tokens emitidos antes de esa hora dejan de servir
@@ -30,7 +35,7 @@ CREATE TABLE usuarios (
     PRIMARY KEY (id),
     CONSTRAINT uk_usuarios_username UNIQUE (username),
     CONSTRAINT uk_usuarios_email UNIQUE (email),
-    CONSTRAINT ck_usuarios_rol CHECK (rol IN ('USER', 'ADMIN'))
+    CONSTRAINT ck_usuarios_rol CHECK (rol IN ('USER', 'ADMIN', 'EMPRESA'))
 );
 
 -- El bloqueo de administradores activos filtra por rol y estado
@@ -57,6 +62,12 @@ CREATE TABLE eventos (
     destacado     BOOLEAN      NOT NULL DEFAULT FALSE,
     publicado_en  DATETIME     NOT NULL,
     autor_id      BIGINT       NULL,
+    -- Servicios disponibles para quienes asisten y principales expositores (uno por linea)
+    estacionamiento BOOLEAN      NOT NULL DEFAULT FALSE,
+    locomocion      BOOLEAN      NOT NULL DEFAULT FALSE,
+    comida          BOOLEAN      NOT NULL DEFAULT FALSE,
+    alojamiento     BOOLEAN      NOT NULL DEFAULT FALSE,
+    expositores     VARCHAR(500) NULL,
     PRIMARY KEY (id),
     CONSTRAINT ck_eventos_modalidad CHECK (modalidad IN ('PRESENCIAL', 'ONLINE')),
     CONSTRAINT fk_eventos_autor FOREIGN KEY (autor_id) REFERENCES usuarios (id) ON DELETE SET NULL
@@ -157,11 +168,30 @@ CREATE TABLE evento_compartidos (
     CONSTRAINT fk_compartidos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
 );
 
+-- Marcas que se publicitan en el sitio. Las crea una cuenta EMPRESA (empresa_id) o el equipo de LJCS (sin empresa).
+-- Cada marca elige en que secciones aparece: inicio, busqueda de eventos y detalle de los eventos.
 CREATE TABLE banners (
-    id      BIGINT       NOT NULL AUTO_INCREMENT,
-    marca   VARCHAR(60)  NOT NULL,
-    mensaje VARCHAR(160) NOT NULL,
-    rubro   VARCHAR(40)  NOT NULL,
-    activo  BOOLEAN      NOT NULL DEFAULT TRUE,
-    PRIMARY KEY (id)
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    marca       VARCHAR(60)  NOT NULL,
+    mensaje     VARCHAR(160) NOT NULL,
+    rubro       VARCHAR(40)  NOT NULL,
+    activo      BOOLEAN      NOT NULL DEFAULT TRUE,
+    empresa_id  BIGINT       NULL,
+    en_inicio   BOOLEAN      NOT NULL DEFAULT TRUE,
+    en_busqueda BOOLEAN      NOT NULL DEFAULT FALSE,
+    en_eventos  BOOLEAN      NOT NULL DEFAULT FALSE,
+    creado_en   DATETIME     NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_banners_empresa FOREIGN KEY (empresa_id) REFERENCES usuarios (id)
+);
+
+CREATE INDEX ix_banners_empresa ON banners (empresa_id);
+
+-- Eventos en los que una marca va a estar presente
+CREATE TABLE marca_eventos (
+    banner_id BIGINT NOT NULL,
+    evento_id BIGINT NOT NULL,
+    PRIMARY KEY (banner_id, evento_id),
+    CONSTRAINT fk_marca_eventos_banner FOREIGN KEY (banner_id) REFERENCES banners (id) ON DELETE CASCADE,
+    CONSTRAINT fk_marca_eventos_evento FOREIGN KEY (evento_id) REFERENCES eventos (id) ON DELETE CASCADE
 );

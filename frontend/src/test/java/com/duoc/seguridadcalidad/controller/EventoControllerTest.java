@@ -52,7 +52,7 @@ class EventoControllerTest {
     static final EventoDetalle DETALLE = new EventoDetalle(1L, "Copa {&url=https://otro.example}", "Tekken 8",
             "Torneo", "ONLINE", "Chile", null, LocalDateTime.of(2026, 12, 20, 18, 0), null, "https://start.gg/copa",
             "Club Tekken", "Brackets dobles", "Tener cuenta", "En start.gg", null, 40, List.of(), "ana", false,
-            List.of(), new Comunidad(null, 0, null, List.of(), 0));
+            List.of(), new Comunidad(null, 0, null, List.of(), 0), null, List.of(), List.of(), List.of());
 
     static final Map<String, String> SIN_FILTROS = Map.of("nombre", "", "videojuego", "", "categoria", "",
             "lugar", "", "desde", "", "hasta", "", "modalidad", "");

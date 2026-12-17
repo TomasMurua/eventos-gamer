@@ -20,6 +20,9 @@ class SesionUsuarioTest {
         assertThat(sesion.nombre()).isEqualTo("Ana Rojas");
         assertThat(sesion.rol()).isEqualTo("USER");
         assertThat(sesion.token()).isEqualTo("jwt-ana");
+        assertThat(sesion.expiraEn()).isNull();
+        java.time.Instant vence = java.time.Instant.parse("2026-12-17T22:30:00Z");
+        assertThat(new SesionUsuario("ana", "Ana", "USER", "t", vence).expiraEn()).isEqualTo(vence);
     }
 
     @Test

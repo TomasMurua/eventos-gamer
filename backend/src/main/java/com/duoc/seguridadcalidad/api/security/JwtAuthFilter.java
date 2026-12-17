@@ -26,7 +26,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Lee el header "Authorization: Bearer <token>". Si la firma es valida, vuelve a buscar al usuario en la
  * base de datos: solo autentica cuentas que siguen existiendo y activas, y toma el rol desde la base de
  * datos (no desde el token), asi un cambio de rol o una baja tienen efecto inmediato. Tambien descarta los
- * tokens emitidos antes del ultimo cambio de contrasena.
+ * tokens emitidos antes del ultimo cambio de contrasena y los revocados (sesion cerrada o token ya renovado).
  */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -36,10 +36,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UsuarioRepository usuarios;
+    private final TokensRevocados revocados;
 
-    public JwtAuthFilter(JwtService jwtService, UsuarioRepository usuarios) {
+    public JwtAuthFilter(JwtService jwtService, UsuarioRepository usuarios, TokensRevocados revocados) {
         this.jwtService = jwtService;
         this.usuarios = usuarios;
+        this.revocados = revocados;
     }
 
     @Override
@@ -56,6 +58,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     private void autenticar(Claims claims) {
+        if (revocados.revocado(claims.getId())) {
+            log.warn("Token JWT revocado: cuenta={}", claims.getSubject());
+            return;
+        }
         usuarios.findByUsername(claims.getSubject())
                 .filter(Usuario::isActivo)
                 .filter(u -> emitidoDespuesDelCambioDeClave(claims, u))

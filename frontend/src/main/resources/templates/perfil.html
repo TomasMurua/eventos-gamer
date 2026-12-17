@@ -6,22 +6,50 @@
 <body>
 <header th:replace="~{fragments :: header}"></header>
 
-<main class="contenedor hoja-contenedor">
+<main class="contenedor hoja-contenedor hoja-ancha">
     <section class="hoja">
-        <h1 class="titulo-pagina">Mi perfil</h1>
+        <div th:replace="~{fragments :: mensajes}"></div>
+        <div class="perfil-cabecera">
+            <img class="avatar" th:src="@{/img/avatares/{a}.svg(a=${usuario.avatar()})}"
+                 th:alt="${'Avatar ' + (avatares[usuario.avatar()] ?: '')}" width="96" height="96">
+            <div>
+                <h1 class="titulo-pagina" th:text="${usuario.nombre()}">Ana Rojas</h1>
+                <p class="perfil-usuario" th:text="${'@' + usuario.username()}">@ana</p>
+            </div>
+        </div>
         <dl class="datos">
-            <dt>Nombre</dt>
-            <dd th:text="${usuario.nombre()}">Ana Rojas</dd>
-            <dt>Usuario</dt>
-            <dd th:text="${usuario.username()}">ana</dd>
             <dt>Correo</dt>
             <dd th:text="${usuario.email()}">ana@eventosgamer.cl</dd>
-            <dt>Rol</dt>
-            <dd th:text="${usuario.rol() == 'ADMIN'} ? 'Administrador' : 'Usuario'">Usuario</dd>
+            <dt>Tipo de cuenta</dt>
+            <dd th:text="${usuario.rolVisible()}">Usuario</dd>
             <dt>Juegos de interés</dt>
             <dd th:text="${usuario.juegosInteres() ?: 'Sin juegos registrados'}">Street Fighter 6</dd>
+            <dt>Avisos</dt>
+            <dd>
+                <ul class="lista-simple">
+                    <li th:text="${usuario.notifEventos()} ? 'Próximos eventos de mis juegos: activado' : 'Próximos eventos de mis juegos: desactivado'">Próximos eventos de mis juegos: activado</li>
+                    <li th:text="${usuario.notifComentarios()} ? 'Comentarios en mis eventos: activado' : 'Comentarios en mis eventos: desactivado'">Comentarios en mis eventos: activado</li>
+                </ul>
+            </dd>
         </dl>
-        <a class="boton" th:href="@{/eventos/buscar}">Buscar eventos</a>
+        <div class="acciones">
+            <a class="boton" th:href="@{/perfil/editar}">Editar perfil</a>
+            <a class="boton boton-linea" th:href="@{/eventos/buscar}">Buscar eventos</a>
+        </div>
+    </section>
+
+    <section class="hoja hoja-separada" aria-labelledby="titulo-avisos">
+        <h2 id="titulo-avisos">Tus avisos</h2>
+        <ul class="avisos-perfil" th:unless="${#lists.isEmpty(avisos)}">
+            <li th:each="a : ${avisos}" class="aviso-perfil">
+                <span class="etiqueta" th:text="${a.tipo() == 'EVENTO'} ? 'Evento' : 'Comentario'">Evento</span>
+                <span th:text="${a.texto()}">Próximo evento de Celeste</span>
+                <a th:href="@{/eventos/{id}(id=${a.eventoId()})}" th:text="${a.evento()}">Speedrun Maratón Solidaria</a>
+                <time th:datetime="${a.fecha()}" th:text="${#temporals.format(a.fecha(), 'd ''de'' MMMM, HH:mm')}">27 de diciembre, 12:00</time>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(avisos)}" class="vacio">No tienes avisos nuevos. Agrega juegos de interés en tu perfil
+            para enterarte de sus próximos eventos.</p>
     </section>
 </main>
 

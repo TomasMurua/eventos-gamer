@@ -105,10 +105,47 @@ INSERT INTO evento_fotos (evento_id, url, descripcion, orden) VALUES
 (10, '/img/eventos/evento-10-a.svg', 'Portada del Showcase Indie Latam', 1),
 (10, '/img/eventos/evento-10-b.svg', 'Mosaico de juegos independientes', 2);
 
-INSERT INTO banners (marca, mensaje, rubro) VALUES
-('NeonByte', 'Periféricos para ganar cada partida', 'Periféricos'),
-('Fibra Ultra', 'Internet de baja latencia para gamers', 'Conectividad'),
-('Silla Pro Arena', 'Comodidad para maratones de juego', 'Mobiliario');
+-- Cuenta de empresa de prueba (rol EMPRESA, misma clave documentada que ana y diego). Administra sus marcas desde
+-- "Mis marcas": en que secciones del sitio sale cada una y en que eventos va a estar presente.
+INSERT INTO usuarios (username, email, nombre, password_hash, rol, avatar) VALUES
+('neonbyte', 'marketing@neonbyte.cl', 'NeonByte Chile', '$2a$10$QKOQk.Yw5AQZq5ptX.ISuO5RcRNbg6heS51r9LUSJk3/y1/t4DG86', 'EMPRESA', 'pixel');
+
+UPDATE usuarios SET avatar = 'corona' WHERE username = 'ana';
+UPDATE usuarios SET avatar = 'nave' WHERE username = 'diego';
+
+-- Marcas: las dos primeras son de NeonByte; las otras las administra el equipo de LJCS (sin empresa)
+INSERT INTO banners (marca, mensaje, rubro, empresa_id, en_inicio, en_busqueda, en_eventos, creado_en) VALUES
+('NeonByte', 'Periféricos para ganar cada partida', 'Periféricos',
+ (SELECT id FROM usuarios WHERE username = 'neonbyte'), TRUE, TRUE, TRUE, '2026-12-01 10:00:00'),
+('NeonByte Audio', 'Audífonos para escuchar cada paso del rival', 'Audio',
+ (SELECT id FROM usuarios WHERE username = 'neonbyte'), FALSE, TRUE, TRUE, '2026-12-02 10:00:00'),
+('Fibra Ultra', 'Internet de baja latencia para gamers', 'Conectividad', NULL, TRUE, FALSE, TRUE, '2026-10-01 09:00:00'),
+('Silla Pro Arena', 'Comodidad para maratones de juego', 'Mobiliario', NULL, TRUE, TRUE, FALSE, '2026-10-01 09:00:00');
+
+-- NeonByte estara con un stand en la feria retro, la game jam y el showcase indie
+INSERT INTO marca_eventos (banner_id, evento_id)
+SELECT b.id, e.id FROM banners b, eventos e WHERE b.marca = 'NeonByte' AND e.id IN (6, 7, 10);
+INSERT INTO marca_eventos (banner_id, evento_id)
+SELECT b.id, e.id FROM banners b, eventos e WHERE b.marca = 'NeonByte Audio' AND e.id IN (6, 9);
+
+-- Servicios disponibles y principales expositores de cada evento (los expositores van uno por linea)
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,
+    expositores = CONCAT_WS(CHAR(10), 'Estudio Pudú Games', 'Colectivo Cosplay Mapocho', 'Liga Chilena de Rocket League') WHERE id = 1;
+UPDATE eventos SET estacionamiento = FALSE, locomocion = TRUE, comida = TRUE, alojamiento = TRUE,
+    expositores = CONCAT_WS(CHAR(10), 'Club FGC Puerto', 'Comentaristas de Arcadia Sur') WHERE id = 2;
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,
+    expositores = CONCAT_WS(CHAR(10), 'Centro de Alumnos Informática UdeC', 'Museo del PC Penquista') WHERE id = 3;
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,
+    expositores = CONCAT_WS(CHAR(10), 'Cordillera Interactive', 'Banda sonora en vivo: Orquesta Pixel') WHERE id = 4;
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,
+    expositores = CONCAT_WS(CHAR(10), 'Liga Universitaria de Esports', 'Casters de Grieta Sur') WHERE id = 5;
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = TRUE,
+    expositores = CONCAT_WS(CHAR(10), 'Retro Andes Coleccionables', 'Club de Speedrun La Serena', 'Taller de reparación de consolas Cartucho Vivo') WHERE id = 6;
+UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = TRUE,
+    expositores = CONCAT_WS(CHAR(10), 'Mentores de Araucanía Dev', 'Estudio Pudú Games') WHERE id = 7;
+UPDATE eventos SET expositores = 'Casters de Andes Esports' WHERE id = 8;
+UPDATE eventos SET expositores = CONCAT_WS(CHAR(10), 'Runners de Speedrun Latam', 'Fundación Juega Conmigo') WHERE id = 9;
+UPDATE eventos SET expositores = CONCAT_WS(CHAR(10), 'Estudio Pudú Games', 'Colibrí Studio', 'Tlacuache Games') WHERE id = 10;
 
 -- Eventos publicados por usuarios de la comunidad: ana organiza la Copa Valparaiso y diego la Copa Andina
 UPDATE eventos SET autor_id = (SELECT id FROM usuarios WHERE username = 'ana') WHERE id = 2;

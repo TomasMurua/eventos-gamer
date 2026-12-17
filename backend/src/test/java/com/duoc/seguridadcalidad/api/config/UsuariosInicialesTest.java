@@ -42,8 +42,10 @@ class UsuariosInicialesTest {
         Usuario ana = usuario("ana", "USER");
         Usuario diego = usuario("diego", "USER");
         Usuario admin = usuario("admin", "ADMIN");
+        Usuario neonbyte = usuario("neonbyte", "EMPRESA");
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         when(usuarios.findByUsername("diego")).thenReturn(Optional.of(diego));
+        when(usuarios.findByUsername("neonbyte")).thenReturn(Optional.of(neonbyte));
         when(usuarios.findByUsername("admin")).thenReturn(Optional.of(admin));
         when(usuarios.findByUsername("llam")).thenReturn(Optional.empty());
         when(usuarios.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -53,6 +55,7 @@ class UsuariosInicialesTest {
 
         assertThat(ana.getPasswordHash()).isEqualTo("bcrypt:ClaveUsuario1");
         assertThat(diego.getPasswordHash()).isEqualTo("bcrypt:ClaveUsuario1");
+        assertThat(neonbyte.getPasswordHash()).isEqualTo("bcrypt:ClaveUsuario1");
         assertThat(admin.getPasswordHash()).isEqualTo("bcrypt:ClaveAdmin1");
         verify(usuarios).save(org.mockito.ArgumentMatchers.argThat(u -> u.getUsername().equals("llam") && u.esAdmin()));
     }

@@ -24,7 +24,7 @@ public class PublicacionController {
 
     private static final Set<String> CAMPOS = Set.of("nombre", "videojuego", "categoria", "modalidad", "pais", "ciudad",
             "fechaHora", "ubicacion", "enlaceAcceso", "organizador", "resumen", "descripcion", "requisitos",
-            "inscripcion", "cupos");
+            "inscripcion", "cupos", "expositores");
 
     private final BackendClient backend;
 

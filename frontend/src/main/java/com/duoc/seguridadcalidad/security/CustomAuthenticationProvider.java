@@ -2,6 +2,7 @@ package com.duoc.seguridadcalidad.security;
 
 import com.duoc.seguridadcalidad.backend.BackendClient;
 import com.duoc.seguridadcalidad.backend.Dtos.LoginResponse;
+import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +43,8 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         });
 
         log.info("Login web exitoso: usuario={} ip={}", respuesta.username(), ip);
-        var sesion = new SesionUsuario(respuesta.username(), respuesta.nombre(), respuesta.rol(), respuesta.token());
+        var sesion = new SesionUsuario(respuesta.username(), respuesta.nombre(), respuesta.rol(), respuesta.token(),
+                Instant.now().plusSeconds(respuesta.expiraEnSegundos()));
         var autoridades = List.of(new SimpleGrantedAuthority("ROLE_" + respuesta.rol()));
         return new UsernamePasswordAuthenticationToken(sesion, null, autoridades);
     }

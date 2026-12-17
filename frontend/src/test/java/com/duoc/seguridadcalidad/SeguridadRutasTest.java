@@ -1,6 +1,7 @@
 package com.duoc.seguridadcalidad;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -30,6 +31,7 @@ import com.duoc.seguridadcalidad.backend.Dtos.Foto;
 import com.duoc.seguridadcalidad.backend.Dtos.LoginResponse;
 import com.duoc.seguridadcalidad.backend.Dtos.Medio;
 import com.duoc.seguridadcalidad.backend.Dtos.Portada;
+import com.duoc.seguridadcalidad.backend.Dtos.Servicios;
 import com.duoc.seguridadcalidad.backend.Dtos.Usuario;
 import com.duoc.seguridadcalidad.security.SesionUsuario;
 import java.time.LocalDateTime;
@@ -64,13 +66,13 @@ class SeguridadRutasTest {
             List.of(new Foto("/img/eventos/evento-1-a.svg", "Pabellón principal")), null, false, List.of(),
             new Comunidad(4.5, 2, null, List.of(new Comentario(7L, "diego",
                     "<img src=x onerror=alert(1)> ¿Hay free play?", LocalDateTime.of(2026, 11, 3, 21, 14), false,
-                    "PUBLICADO", true)), 1));
+                    "PUBLICADO", true)), 1), null, List.of(), List.of(), List.of());
 
     /** Evento publicado por ana: ella lo puede editar y ya tiene un video. */
     static final EventoDetalle PROPIO = new EventoDetalle(2L, "Copa Valparaíso", "Street Fighter 6", "Torneo",
             "PRESENCIAL", "Chile", "Valparaíso", LocalDateTime.of(2026, 11, 21, 11, 30), "Parque Cultural", null,
             "Club FGC Puerto", "Brackets", "Traer control", "start.gg", 128, 640, List.of(), "ana", true,
-            List.of(new Medio(5L, "VIDEO", "Final 2025")), new Comunidad(null, 0, null, List.of(), 0));
+            List.of(new Medio(5L, "VIDEO", "Final 2025")), new Comunidad(null, 0, null, List.of(), 0), null, List.of(), List.of(), List.of());
 
     @Autowired
     MockMvc mvc;
@@ -81,7 +83,7 @@ class SeguridadRutasTest {
     @BeforeEach
     void datosDelBackend() {
         when(backend.portada()).thenReturn(new Portada(List.of(FEST), List.of(FEST), List.of(FEST),
-                List.of(new Banner("NeonByte", "Periféricos para ganar", "Periféricos")), List.of()));
+                List.of(new Banner("NeonByte", "Periféricos para ganar", "Periféricos")), List.of(), List.of()));
         when(backend.filtros()).thenReturn(new Filtros(List.of("Varios"), List.of("Convención"), List.of("Chile"),
                 List.of("Santiago"), List.of("Convención", "Torneo")));
         when(backend.buscar(anyMap())).thenReturn(List.of(FEST));
@@ -93,7 +95,7 @@ class SeguridadRutasTest {
         when(backend.detalle(eq(1L), any())).thenReturn(Optional.of(DETALLE));
         when(backend.detalle(eq(999L), any())).thenReturn(Optional.empty());
         when(backend.detalle(eq(2L), any())).thenReturn(Optional.of(PROPIO));
-        when(backend.yo(any())).thenReturn(new Usuario("ana", "ana@eventosgamer.cl", "Ana Rojas", "USER", null));
+        when(backend.yo(any())).thenReturn(new Usuario("ana", "ana@eventosgamer.cl", "Ana Rojas", "USER", null, "control", true, true));
     }
 
     static RequestPostProcessor sesion(String usuario, String rol) {
@@ -103,7 +105,8 @@ class SeguridadRutasTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/eventos", "/", "/home", "/recetas", "/eventos/buscar", "/registro", "/login", "/css/style.css"})
+    @ValueSource(strings = {"/eventos", "/", "/home", "/recetas", "/eventos/buscar", "/registro", "/registro/empresa",
+            "/login", "/css/style.css", "/img/avatares/control.svg"})
     void rutasPublicasNoPidenLogin(String ruta) throws Exception {
         mvc.perform(get(ruta)).andExpect(status().isOk());
     }
@@ -225,5 +228,33 @@ class SeguridadRutasTest {
                 .andExpect(header().string("Permissions-Policy", containsString("camera=()")));
         mvc.perform(get("/eventos").secure(true))
                 .andExpect(header().string("Strict-Transport-Security", containsString("max-age=31536000")));
+    }
+
+    @Test
+    void soloLasEmpresasEntranASusMarcas() throws Exception {
+        when(backend.marcas("jwt-neonbyte")).thenReturn(List.of());
+        mvc.perform(get("/empresa/marcas").with(sesion("neonbyte", "EMPRESA"))).andExpect(status().isOk());
+        mvc.perform(get("/empresa/marcas").with(sesion("ana", "USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/empresa/marcas")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void elDetalleMuestraServiciosExpositoresYMarcas() throws Exception {
+        EventoDetalle conServicios = new EventoDetalle(6L, "Feria Retro", "Super Mario World", "Retro", "PRESENCIAL",
+                "Chile", "La Serena", LocalDateTime.of(2026, 12, 19, 11, 0), "Plaza", null, "Club", "Desc", "Req",
+                "Ins", null, 10, List.of(), null, false, List.of(), new Comunidad(null, 0, null, List.of(), 0),
+                new Servicios(true, false, true, false), List.of("Retro Andes Coleccionables"),
+                List.of(new Banner("NeonByte", "Periféricos", "Periféricos")),
+                List.of(new Banner("Fibra Ultra", "Internet de baja latencia", "Conectividad")));
+        when(backend.detalle(eq(6L), any())).thenReturn(Optional.of(conServicios));
+
+        mvc.perform(get("/eventos/6").with(sesion("ana", "USER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Estacionamiento")))
+                .andExpect(content().string(containsString("Servicio de comidas")))
+                .andExpect(content().string(not(containsString("Alojamiento cercano"))))
+                .andExpect(content().string(containsString("Retro Andes Coleccionables")))
+                .andExpect(content().string(containsString("Marcas presentes")))
+                .andExpect(content().string(containsString("Fibra Ultra")));
     }
 }

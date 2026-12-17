@@ -45,7 +45,7 @@
                 <td th:text="${u.nombre()}">Ana Rojas</td>
                 <td th:text="${u.email()}">ana@eventosgamer.cl</td>
                 <td><span class="etiqueta" th:classappend="${u.admin()} ? 'etiqueta-admin'"
-                          th:text="${u.admin()} ? 'Administrador' : 'Usuario'">Usuario</span></td>
+                          th:text="${u.admin()} ? 'Administrador' : (${u.empresa()} ? 'Empresa' : 'Usuario')">Usuario</span></td>
                 <td th:text="${u.activo()} ? 'Activa' : 'Desactivada'">Activa</td>
                 <td><time th:if="${u.creadoEn() != null}" th:datetime="${u.creadoEn()}"
                           th:text="${#temporals.format(u.creadoEn(), 'dd-MM-yyyy')}">01-10-2026</time></td>

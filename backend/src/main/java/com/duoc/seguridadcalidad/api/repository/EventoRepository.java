@@ -1,11 +1,13 @@
 package com.duoc.seguridadcalidad.api.repository;
 
 import com.duoc.seguridadcalidad.api.model.Evento;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecificationExecutor<Evento> {
 
@@ -16,6 +18,14 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     List<Evento> findByDestacadoTrueOrderByFechaHoraAsc();
 
     List<Evento> findByAutorIdOrderByFechaHoraAsc(Long autorId);
+
+    /** Proximos eventos: los que todavia no ocurren, del mas cercano al mas lejano. */
+    List<Evento> findByFechaHoraAfterOrderByFechaHoraAsc(LocalDateTime desde, Pageable pageable);
+
+    /** Proximos eventos de los videojuegos indicados (en minusculas). */
+    @Query("select e from Evento e where e.fechaHora > :desde and lower(e.videojuego) in :juegos order by e.fechaHora")
+    List<Evento> proximosDeJuegos(@Param("desde") LocalDateTime desde, @Param("juegos") List<String> juegos,
+                                  Pageable pageable);
 
     @Query("select distinct e.videojuego from Evento e order by e.videojuego")
     List<String> videojuegos();

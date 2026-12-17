@@ -38,6 +38,13 @@
         </div>
     </section>
 
+    <section class="contenedor seccion" th:unless="${#lists.isEmpty(proximos)}" aria-labelledby="titulo-proximos">
+        <h2 id="titulo-proximos">Próximos eventos</h2>
+        <ol class="cartelera">
+            <th:block th:each="evento : ${proximos}"><li th:replace="~{fragments :: fila(${evento})}"></li></th:block>
+        </ol>
+    </section>
+
     <section class="contenedor seccion">
         <h2>Recién publicados</h2>
         <ol class="cartelera" th:unless="${#lists.isEmpty(recientes)}">
@@ -82,16 +89,7 @@
         </ol>
     </section>
 
-    <section class="contenedor seccion" aria-label="Avisos comerciales">
-        <h2>Marcas que auspician</h2>
-        <ul class="avisos">
-            <li th:each="banner : ${banners}" class="aviso-marca">
-                <span class="aviso-rubro" th:text="${banner.rubro()}">Rubro</span>
-                <span class="aviso-nombre" th:text="${banner.marca()}">Marca</span>
-                <span class="aviso-eslogan" th:text="${banner.mensaje()}">Mensaje</span>
-            </li>
-        </ul>
-    </section>
+    <section th:replace="~{fragments :: publicidad(${banners}, 'Marcas que auspician')}"></section>
 </main>
 
 <footer th:replace="~{fragments :: footer}"></footer>

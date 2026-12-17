@@ -36,6 +36,18 @@ public class Usuario {
     @Column(name = "juegos_interes")
     private String juegosInteres;
 
+    /** Avatar elegido de la lista fija del sitio (ver {@link Avatares}). */
+    @Column(nullable = false, length = 20)
+    private String avatar = Avatares.POR_DEFECTO;
+
+    /** Avisos al entrar al perfil: eventos nuevos de los juegos de interes. */
+    @Column(name = "notif_eventos", nullable = false)
+    private boolean notifEventos = true;
+
+    /** Avisos al entrar al perfil: comentarios nuevos en los eventos que publico. */
+    @Column(name = "notif_comentarios", nullable = false)
+    private boolean notifComentarios = true;
+
     @Column(nullable = false)
     private boolean activo = true;
 
@@ -138,8 +150,34 @@ public class Usuario {
         return "ADMIN".equals(rol);
     }
 
+    public boolean esEmpresa() {
+        return "EMPRESA".equals(rol);
+    }
+
     public String getJuegosInteres() {
         return juegosInteres;
+    }
+
+    public String getAvatar() {
+        return avatar;
+    }
+
+    public boolean isNotifEventos() {
+        return notifEventos;
+    }
+
+    public boolean isNotifComentarios() {
+        return notifComentarios;
+    }
+
+    /** Datos que la persona puede cambiar en su perfil. Llegan ya validados por el servicio. */
+    public void actualizarPerfil(String nombre, String juegosInteres, String avatar, boolean notifEventos,
+                                 boolean notifComentarios) {
+        this.nombre = nombre;
+        this.juegosInteres = juegosInteres;
+        this.avatar = avatar;
+        this.notifEventos = notifEventos;
+        this.notifComentarios = notifComentarios;
     }
 
     public boolean isActivo() {

@@ -35,6 +35,7 @@
                 <label for="rol">Rol</label>
                 <select id="rol" th:field="*{rol}">
                     <option value="USER">Usuario</option>
+                    <option value="EMPRESA">Empresa</option>
                     <option value="ADMIN">Administrador</option>
                 </select>
                 <p class="error-campo" th:if="${#fields.hasErrors('rol')}" th:errors="*{rol}">Error</p>

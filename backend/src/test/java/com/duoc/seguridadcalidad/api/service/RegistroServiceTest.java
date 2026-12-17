@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.duoc.seguridadcalidad.api.dto.RegistroEmpresaRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroRequest;
 import com.duoc.seguridadcalidad.api.error.ConflictoException;
 import com.duoc.seguridadcalidad.api.error.SolicitudInvalidaException;
@@ -83,5 +84,19 @@ class RegistroServiceTest {
                 .isInstanceOf(SolicitudInvalidaException.class);
         assertThatCode(() -> RegistroService.validarClave("Torneos2026x", "camila", "camila@correo.cl"))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void registraEmpresasConRolEmpresa() {
+        when(encoder.encode("Marcas2026xy")).thenReturn("hash-bcrypt");
+        when(usuarios.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        Usuario u = service.registrarEmpresa(new RegistroEmpresaRequest(
+                " Pixel   & Co. ", "pixelco", "Ventas@Pixel.cl", "Marcas2026xy"));
+
+        assertThat(u.getRol()).isEqualTo("EMPRESA");
+        assertThat(u.getNombre()).isEqualTo("Pixel & Co.");
+        assertThat(u.getEmail()).isEqualTo("ventas@pixel.cl");
+        assertThat(u.esEmpresa()).isTrue();
     }
 }

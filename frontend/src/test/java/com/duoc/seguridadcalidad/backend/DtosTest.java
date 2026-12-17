@@ -40,7 +40,7 @@ class DtosTest {
     static EventoDetalle detalle(String modalidad) {
         return new EventoDetalle(1L, "Fest", "Varios", "Convención", modalidad, "Chile", null, FECHA, null, null,
                 "Org", "Desc", "Req", "Insc", null, 10, List.of(), "ana", true, List.of(),
-                new Comunidad(null, 0, null, List.of(), 0));
+                new Comunidad(null, 0, null, List.of(), 0), null, List.of(), List.of(), List.of());
     }
 
     @Test
@@ -99,7 +99,7 @@ class DtosTest {
         Compartido compartido = new Compartido(1L, "Fest", "diego", "Vamos", FECHA);
 
         Portada portada = new Portada(List.of(evento), List.of(), List.of(evento), List.of(banner),
-                List.of(compartido));
+                List.of(compartido), List.of());
 
         assertThat(portada.recientes()).containsExactly(evento);
         assertThat(portada.populares()).isEmpty();
@@ -116,7 +116,7 @@ class DtosTest {
         EventoDetalle evento = new EventoDetalle(1L, "Fest", "Varios", "Convención", "PRESENCIAL", "Chile",
                 "Santiago", FECHA, "Espacio Riesco", null, "Org", "Desc", "Req", "Insc", 4000, 980,
                 List.of(new Foto("/img/a.svg", "Pabellón")), null, false, List.of(new Medio(5L, "VIDEO", "Final")),
-                new Comunidad(4.5, 2, 5, List.of(comentario), 1));
+                new Comunidad(4.5, 2, 5, List.of(comentario), 1), null, List.of(), List.of(), List.of());
 
         assertThat(evento.fotos()).extracting(Foto::url).containsExactly("/img/a.svg");
         assertThat(evento.cupos()).isEqualTo(4000);
@@ -157,7 +157,7 @@ class DtosTest {
     void filtrosUsuarioYDenunciaGuardanLoQueEnviaLaApi() {
         Filtros filtros = new Filtros(List.of("Tekken 8"), List.of("Torneo"), List.of("Chile"), List.of("Santiago"),
                 List.of("Torneo"));
-        Usuario usuario = new Usuario("ana", "ana@eventosgamer.cl", "Ana Rojas", "USER", null);
+        Usuario usuario = new Usuario("ana", "ana@eventosgamer.cl", "Ana Rojas", "USER", null, "control", true, true);
 
         assertThat(filtros.categoriasPublicables()).containsExactly("Torneo");
         assertThat(usuario.juegosInteres()).isNull();
@@ -168,5 +168,39 @@ class DtosTest {
     void dtosSoloAgrupaLosRecordsYNoSeInstancia() throws Exception {
         assertThat(Modifier.isFinal(Dtos.class.getModifiers())).isTrue();
         assertThat(Modifier.isPrivate(Dtos.class.getDeclaredConstructor().getModifiers())).isTrue();
+    }
+
+    @Test
+    void serviciosDisponiblesEnOrden() {
+        assertThat(new Dtos.Servicios(true, true, true, true).disponibles()).containsExactly("Estacionamiento",
+                "Locomoción colectiva para llegar", "Servicio de comidas", "Alojamiento cercano");
+        assertThat(new Dtos.Servicios(false, false, false, false).disponibles()).isEmpty();
+        Dtos.EventoDetalle sinServicios = new Dtos.EventoDetalle(1L, "E", "J", "C", "ONLINE", "Chile", null, null,
+                null, null, "O", "D", "R", "I", null, 0, List.of(), null, false, List.of(), null, null, List.of(),
+                List.of(), List.of());
+        assertThat(sinServicios.serviciosDisponibles()).isEmpty();
+        Dtos.EventoDetalle conServicios = new Dtos.EventoDetalle(1L, "E", "J", "C", "ONLINE", "Chile", null, null,
+                null, null, "O", "D", "R", "I", null, 0, List.of(), null, false, List.of(), null,
+                new Dtos.Servicios(false, true, false, false), List.of("Club"), List.of(), List.of());
+        assertThat(conServicios.serviciosDisponibles()).containsExactly("Locomoción colectiva para llegar");
+    }
+
+    @Test
+    void rolVisibleYSeccionesDeUnaMarca() {
+        assertThat(new Dtos.Usuario("a", "e", "n", "ADMIN", null, "control", true, true).rolVisible())
+                .isEqualTo("Administrador");
+        assertThat(new Dtos.Usuario("a", "e", "n", "EMPRESA", null, "control", true, true).rolVisible())
+                .isEqualTo("Empresa");
+        assertThat(new Dtos.Usuario("a", "e", "n", "USER", null, "control", true, true).rolVisible())
+                .isEqualTo("Usuario");
+        assertThat(new Dtos.Usuario("a", "e", "n", null, null, "control", true, true).rolVisible())
+                .isEqualTo("Usuario");
+
+        assertThat(new Dtos.Marca(1L, "M", "m", "r", true, true, true, true, List.of()).secciones())
+                .containsExactly("Inicio", "Búsqueda", "Páginas de eventos");
+        assertThat(new Dtos.Marca(1L, "M", "m", "r", true, false, false, false, List.of()).secciones()).isEmpty();
+        assertThat(new Dtos.UsuarioAdmin(1L, "n", "e", "N", "EMPRESA", true, null, 0).empresa()).isTrue();
+        assertThat(new Dtos.UsuarioAdmin(1L, "n", "e", "N", "USER", true, null, 0).empresa()).isFalse();
+        assertThat(new Dtos.Aviso("EVENTO", "t", 1L, "E", null).tipo()).isEqualTo("EVENTO");
     }
 }

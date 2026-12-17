@@ -7,14 +7,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.duoc.seguridadcalidad.api.dto.BannerDto;
 import com.duoc.seguridadcalidad.api.dto.EventoDetalle;
 import com.duoc.seguridadcalidad.api.dto.EventoResumen;
 import com.duoc.seguridadcalidad.api.dto.NuevoEventoRequest;
 import com.duoc.seguridadcalidad.api.error.DemasiadasSolicitudesException;
 import com.duoc.seguridadcalidad.api.error.SolicitudInvalidaException;
+import com.duoc.seguridadcalidad.api.model.Banner;
 import com.duoc.seguridadcalidad.api.model.Evento;
 import com.duoc.seguridadcalidad.api.model.MedioEvento;
 import com.duoc.seguridadcalidad.api.model.Modalidad;
+import com.duoc.seguridadcalidad.api.model.SeccionSitio;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.BannerRepository;
 import com.duoc.seguridadcalidad.api.repository.EventoRepository;
@@ -24,6 +27,7 @@ import com.duoc.seguridadcalidad.api.security.LimiteFrecuencia;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,7 +72,7 @@ class EventoServiceTest {
                                      String enlace) {
         return new NuevoEventoRequest(" Encuentro Retro ", "Tetris", categoria, modalidad, "Chile", ciudad,
                 LocalDateTime.now().plusDays(10), ubicacion, enlace, "Club", "Resumen", "Descripcion", "Nada",
-                "Gratis", 20);
+                "Gratis", 20, null, null, null, null, null);
     }
 
     void puedePublicar() {
@@ -184,9 +188,11 @@ class EventoServiceTest {
         when(eventos.findAllByOrderByPublicadoEnDesc(any())).thenReturn(List.of());
         when(eventos.findAllByOrderByPopularidadDesc(any())).thenReturn(List.of());
         when(eventos.findByDestacadoTrueOrderByFechaHoraAsc()).thenReturn(List.of());
-        when(banners.findByActivoTrue()).thenReturn(List.of());
+        when(banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc()).thenReturn(List.of());
+        when(eventos.findByFechaHoraAfterOrderByFechaHoraAsc(any(), any())).thenReturn(List.of());
         when(comunidad.muro()).thenReturn(List.of());
         assertThat(service.portada().recientes()).isEmpty();
+        assertThat(service.portada().proximos()).isEmpty();
 
         when(eventos.videojuegos()).thenReturn(List.of("Tetris"));
         assertThat(service.filtros().videojuegos()).containsExactly("Tetris");
@@ -195,5 +201,62 @@ class EventoServiceTest {
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         when(eventos.findByAutorIdOrderByFechaHoraAsc(1L)).thenReturn(List.of());
         assertThat(service.publicadosPor("ana")).isEmpty();
+    }
+
+    @Test
+    void publicaConServiciosYExpositores() {
+        puedePublicar();
+        when(eventos.save(any())).thenAnswer(i -> i.getArgument(0));
+        ArgumentCaptor<Evento> guardado = ArgumentCaptor.forClass(Evento.class);
+        NuevoEventoRequest r = new NuevoEventoRequest("Feria", "Tetris", "Retro", Modalidad.PRESENCIAL, "Chile",
+                "Talca", LocalDateTime.now().plusDays(3), "Plaza", null, "Club", "Resumen", "Desc", "Req", "Ins", null,
+                true, null, Boolean.TRUE, false, " Estudio Pudú \n\n Club  Retro \nEstudio Pudú");
+
+        service.publicar(r, "ana");
+
+        org.mockito.Mockito.verify(eventos).save(guardado.capture());
+        Evento e = guardado.getValue();
+        assertThat(e.isEstacionamiento()).isTrue();
+        assertThat(e.isLocomocion()).isFalse();
+        assertThat(e.isComida()).isTrue();
+        assertThat(e.isAlojamiento()).isFalse();
+        assertThat(e.listaExpositores()).containsExactly("Estudio Pudú", "Club Retro");
+    }
+
+    @Test
+    void limitaLaCantidadDeExpositores() {
+        assertThat(EventoService.expositores(null)).isNull();
+        assertThat(EventoService.expositores(" \n ")).isNull();
+        String muchos = String.join("\n", IntStream.rangeClosed(1, EventoService.MAX_EXPOSITORES + 1)
+                .mapToObj(i -> "Expositor " + i).toList());
+        assertThatThrownBy(() -> EventoService.expositores(muchos))
+                .isInstanceOf(SolicitudInvalidaException.class);
+    }
+
+    @Test
+    void publicidadPorSeccionYMarcasPresentesEnElDetalle() {
+        Banner b = mock(Banner.class);
+        when(b.getMarca()).thenReturn("NeonByte");
+        when(banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc()).thenReturn(List.of(b));
+        when(banners.findByActivoTrueAndEnBusquedaTrueOrderByIdAsc()).thenReturn(List.of(b));
+        when(banners.findByActivoTrueAndEnEventosTrueOrderByIdAsc()).thenReturn(List.of());
+        assertThat(service.publicidad(SeccionSitio.INICIO)).hasSize(1);
+        assertThat(service.publicidad(SeccionSitio.BUSQUEDA))
+                .extracting(BannerDto::marca).containsExactly("NeonByte");
+        assertThat(service.publicidad(SeccionSitio.EVENTOS)).isEmpty();
+
+        Evento e = mock(Evento.class);
+        when(eventos.findById(6L)).thenReturn(Optional.of(e));
+        when(e.getFotos()).thenReturn(List.of());
+        when(e.listaExpositores()).thenReturn(List.of("Club Retro"));
+        when(banners.presentesEn(6L)).thenReturn(List.of(b));
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+
+        EventoDetalle d = service.detalle(6L, "ana").orElseThrow();
+
+        assertThat(d.marcasPresentes()).extracting(BannerDto::marca)
+                .containsExactly("NeonByte");
+        assertThat(d.publicidad()).isEmpty();
+        assertThat(d.expositores()).containsExactly("Club Retro");
     }
 }

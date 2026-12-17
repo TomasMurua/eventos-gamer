@@ -87,6 +87,23 @@ public class Evento {
     @OrderBy("orden ASC")
     private List<FotoEvento> fotos = new ArrayList<>();
 
+    @Column(nullable = false)
+    private boolean estacionamiento;
+
+    /** Hay locomocion colectiva para llegar. */
+    @Column(nullable = false)
+    private boolean locomocion;
+
+    @Column(nullable = false)
+    private boolean comida;
+
+    @Column(nullable = false)
+    private boolean alojamiento;
+
+    /** Principales expositores, uno por linea. */
+    @Column(length = 500)
+    private String expositores;
+
     protected Evento() {
     }
 
@@ -201,5 +218,43 @@ public class Evento {
 
     public List<FotoEvento> getFotos() {
         return fotos;
+    }
+
+    /** Servicios disponibles para quienes asisten y principales expositores (texto ya validado, uno por linea). */
+    public void definirServicios(boolean estacionamiento, boolean locomocion, boolean comida, boolean alojamiento,
+                                 String expositores) {
+        this.estacionamiento = estacionamiento;
+        this.locomocion = locomocion;
+        this.comida = comida;
+        this.alojamiento = alojamiento;
+        this.expositores = expositores;
+    }
+
+    public boolean isEstacionamiento() {
+        return estacionamiento;
+    }
+
+    public boolean isLocomocion() {
+        return locomocion;
+    }
+
+    public boolean isComida() {
+        return comida;
+    }
+
+    public boolean isAlojamiento() {
+        return alojamiento;
+    }
+
+    public String getExpositores() {
+        return expositores;
+    }
+
+    /** Expositores como lista, sin lineas vacias. */
+    public List<String> listaExpositores() {
+        if (expositores == null || expositores.isBlank()) {
+            return List.of();
+        }
+        return expositores.lines().map(String::trim).filter(l -> !l.isEmpty()).toList();
     }
 }

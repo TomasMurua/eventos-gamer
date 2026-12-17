@@ -2,6 +2,7 @@ package com.duoc.seguridadcalidad.api.repository;
 
 import com.duoc.seguridadcalidad.api.model.Comentario;
 import com.duoc.seguridadcalidad.api.model.EstadoComentario;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
@@ -35,6 +36,13 @@ public interface ComentarioRepository extends JpaRepository<Comentario, Long> {
     List<Comentario> publicadosConDenuncias(Pageable pagina);
 
     long countByEstado(EstadoComentario estado);
+
+    /** Comentarios publicados por otras personas en los eventos de un autor, desde una fecha (para sus avisos). */
+    @Query("select c from Comentario c join fetch c.usuario join fetch c.evento where c.evento.autor.id = :autorId "
+            + "and c.usuario.id <> :autorId and c.creadoEn >= :desde and "
+            + "c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PUBLICADO order by c.creadoEn desc")
+    List<Comentario> recientesEnEventosDe(@Param("autorId") Long autorId, @Param("desde") LocalDateTime desde,
+                                         Pageable pagina);
 
     @Query("select count(c) from Comentario c where "
             + "c.estado = com.duoc.seguridadcalidad.api.model.EstadoComentario.PUBLICADO and "

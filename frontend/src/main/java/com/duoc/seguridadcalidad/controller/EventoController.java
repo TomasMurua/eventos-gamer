@@ -68,6 +68,7 @@ public class EventoController {
 
         model.addAttribute("filtros", filtros);
         model.addAttribute("opciones", backend.filtros());
+        model.addAttribute("publicidad", backend.publicidad("BUSQUEDA"));
         model.addAttribute("errores", errores);
         if (errores.isEmpty()) {
             model.addAttribute("eventos", backend.buscar(filtros));

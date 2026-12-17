@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +55,7 @@ public class FiltroComentarios {
     private final Pattern ofensivosEnLetrasSueltas;
     private final Pattern ilegalesEnLetrasSueltas;
 
+    @Autowired
     public FiltroComentarios() {
         this(leer("moderacion/ofensivos.txt"), leer("moderacion/ilegales.txt"));
     }

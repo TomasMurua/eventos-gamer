@@ -28,7 +28,9 @@ import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 @ExtendWith(MockitoExtension.class)
 class JwtAuthFilterTest {
 
-    final JwtService jwt = new JwtService(JwtServiceTest.SECRETO, 30);
+    final JwtService jwt = new JwtService(JwtServiceTest.SECRETO, 30, 12);
+
+    final TokensRevocados revocados = new TokensRevocados();
 
     @Mock
     UsuarioRepository usuarios;
@@ -45,7 +47,7 @@ class JwtAuthFilterTest {
         }
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
-        new JwtAuthFilter(jwt, usuarios).doFilter(request, response, chain);
+        new JwtAuthFilter(jwt, usuarios, revocados).doFilter(request, response, chain);
         // La cadena siempre sigue: el filtro solo decide si hay usuario autenticado
         verify(chain).doFilter(request, response);
         return SecurityContextHolder.getContext().getAuthentication();
@@ -111,5 +113,17 @@ class JwtAuthFilterTest {
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(antes, u)).isFalse();
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(siguiente, u)).isTrue();
         assertThat(JwtAuthFilter.emitidoDespuesDelCambioDeClave(sinFecha, u)).isFalse();
+    }
+
+    @Test
+    void tokenRevocadoNoAutentica() throws Exception {
+        Usuario ana = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
+        String token = jwt.generar(ana);
+        var claims = jwt.validar(token).orElseThrow();
+        revocados.revocar(claims.getId(), claims.getExpiration().toInstant());
+
+        assertThat(filtrar("Bearer " + token)).isNull();
+        // Ni siquiera se consulta la base de datos
+        org.mockito.Mockito.verifyNoInteractions(usuarios);
     }
 }

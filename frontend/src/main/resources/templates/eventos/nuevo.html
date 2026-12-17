@@ -96,6 +96,18 @@
                 <textarea id="inscripcion" th:field="*{inscripcion}" rows="3" maxlength="2000" required></textarea>
                 <p class="error-campo" th:if="${#fields.hasErrors('inscripcion')}" th:errors="*{inscripcion}">Error</p>
             </div>
+            <fieldset class="campo opciones campo-completo">
+                <legend>Servicios disponibles para quienes asisten</legend>
+                <label class="opcion"><input type="checkbox" th:field="*{estacionamiento}"> Estacionamiento</label>
+                <label class="opcion"><input type="checkbox" th:field="*{locomocion}"> Locomoción colectiva para llegar</label>
+                <label class="opcion"><input type="checkbox" th:field="*{comida}"> Servicio de comidas</label>
+                <label class="opcion"><input type="checkbox" th:field="*{alojamiento}"> Alojamiento cercano</label>
+            </fieldset>
+            <div class="campo campo-completo" th:classappend="${#fields.hasErrors('expositores')} ? 'con-error'">
+                <label for="expositores">Principales expositores <span class="ayuda">(opcional, uno por línea)</span></label>
+                <textarea id="expositores" th:field="*{expositores}" rows="3" maxlength="500"></textarea>
+                <p class="error-campo" th:if="${#fields.hasErrors('expositores')}" th:errors="*{expositores}">Error</p>
+            </div>
             <div class="acciones campo-completo">
                 <button type="submit" class="boton">Publicar evento</button>
                 <a class="boton boton-linea" th:href="@{/eventos/mios}">Cancelar</a>

@@ -143,4 +143,37 @@ class RegistroControllerTest {
         mvc.perform(post("/registro").param("nombre", "Camila")).andExpect(status().isForbidden());
         verifyNoInteractions(backend);
     }
+
+    @Test
+    void registroDeEmpresaUsaSuPropiaRutaDeLaApi() throws Exception {
+        mvc.perform(get("/registro/empresa"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("registro-empresa"))
+                .andExpect(content().string(containsString("Nombre de la empresa")));
+        mvc.perform(get("/registro/empresa").with(usuario("ana"))).andExpect(redirectedUrl("/eventos"));
+        when(backend.registrarEmpresa(anyMap(), any())).thenReturn(new RegistroResponse("pixelco", "Pixel & Co."));
+
+        mvc.perform(post("/registro/empresa").with(csrf()).with(peticion -> {
+                            peticion.setRemoteAddr("203.0.113.8");
+                            return peticion;
+                        })
+                        .param("nombre", "Pixel & Co.").param("username", "pixelco").param("email", "v@pixel.cl")
+                        .param("password", "Marcas2026xy").param("confirmacion", "Marcas2026xy"))
+                .andExpect(redirectedUrl("/login?registrado"));
+        verify(backend).registrarEmpresa(Map.of("nombre", "Pixel & Co.", "username", "pixelco", "email",
+                "v@pixel.cl", "password", "Marcas2026xy"), "203.0.113.8");
+        verify(backend, never()).registrar(anyMap(), any());
+    }
+
+    @Test
+    void registroDeEmpresaConErroresVuelveAlFormularioSinClaves() throws Exception {
+        mvc.perform(post("/registro/empresa").with(csrf())
+                        .param("nombre", "<b>x</b>").param("username", "pixelco").param("email", "v@pixel.cl")
+                        .param("password", "Marcas2026xy").param("confirmacion", "Distinta2026"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("registro-empresa"))
+                .andExpect(model().attributeHasFieldErrors("form", "nombre", "confirmacion"))
+                .andExpect(content().string(not(containsString("Marcas2026xy"))));
+        verifyNoInteractions(backend);
+    }
 }

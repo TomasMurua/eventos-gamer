@@ -52,6 +52,9 @@ class CustomAuthenticationProviderTest {
             assertThat(s.nombre()).isEqualTo("Ana Rojas");
             assertThat(s.rol()).isEqualTo("USER");
             assertThat(s.token()).isEqualTo("jwt-ana");
+            // El token del login dura 1800 segundos: la sesion sabe cuando renovarlo
+            assertThat(s.expiraEn()).isBetween(java.time.Instant.now().plusSeconds(1700),
+                    java.time.Instant.now().plusSeconds(1800));
         });
     }
 

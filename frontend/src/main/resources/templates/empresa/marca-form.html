@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${marcaId == null} ? 'Nueva marca' : 'Editar marca')}">
+    <title>Marca | Los juegos como son</title>
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+
+<main class="contenedor hoja-contenedor hoja-ancha">
+    <section class="hoja">
+        <h1 class="titulo-pagina" th:text="${marcaId == null} ? 'Nueva marca' : 'Editar marca'">Nueva marca</h1>
+        <p class="hoja-bajada">El aviso se muestra con el rubro, el nombre de la marca y el mensaje.</p>
+
+        <p th:if="${errorGeneral}" class="aviso aviso-error" role="alert" th:text="${errorGeneral}">Error</p>
+
+        <form th:action="${marcaId == null} ? @{/empresa/marcas/nueva} : @{/empresa/marcas/{id}/editar(id=${marcaId})}"
+              th:object="${form}" method="post" class="formulario" novalidate>
+            <div th:if="${#fields.hasGlobalErrors()}" class="aviso aviso-error" role="alert">
+                <p th:each="e : ${#fields.globalErrors()}" th:text="${e}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('marca')} ? 'con-error'">
+                <label for="marca">Marca</label>
+                <input id="marca" type="text" th:field="*{marca}" maxlength="60" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('marca')}" th:errors="*{marca}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('rubro')} ? 'con-error'">
+                <label for="rubro">Rubro</label>
+                <input id="rubro" type="text" th:field="*{rubro}" maxlength="40" required placeholder="Ej: Periféricos">
+                <p class="error-campo" th:if="${#fields.hasErrors('rubro')}" th:errors="*{rubro}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('mensaje')} ? 'con-error'">
+                <label for="mensaje">Mensaje del aviso</label>
+                <input id="mensaje" type="text" th:field="*{mensaje}" maxlength="160" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('mensaje')}" th:errors="*{mensaje}">Error</p>
+            </div>
+            <fieldset class="campo opciones">
+                <legend>Secciones del sitio donde se muestra</legend>
+                <label class="opcion"><input type="checkbox" th:field="*{enInicio}"> Página de inicio</label>
+                <label class="opcion"><input type="checkbox" th:field="*{enBusqueda}"> Búsqueda de eventos</label>
+                <label class="opcion"><input type="checkbox" th:field="*{enEventos}"> Páginas de detalle de los eventos</label>
+            </fieldset>
+            <fieldset class="campo opciones" th:classappend="${#fields.hasErrors('eventos')} ? 'con-error'">
+                <legend>Eventos en los que estará presente</legend>
+                <p class="ayuda">La marca aparece en la sección "Marcas presentes" de cada evento elegido. Hasta 20.</p>
+                <label class="opcion" th:each="e : ${opcionesEventos}">
+                    <input type="checkbox" name="eventos" th:value="${e.id()}"
+                           th:checked="${form.eventos != null and #lists.contains(form.eventos, e.id())}">
+                    <span th:text="${e.nombre()}">Evento</span>
+                    <time class="ayuda" th:datetime="${e.fechaHora()}" th:text="${#temporals.format(e.fechaHora(), 'd ''de'' MMMM yyyy')}">19 de diciembre 2026</time>
+                </label>
+                <p th:if="${#lists.isEmpty(opcionesEventos)}" class="ayuda">No hay eventos próximos.</p>
+                <p class="error-campo" th:if="${#fields.hasErrors('eventos')}" th:errors="*{eventos}">Error</p>
+            </fieldset>
+            <label class="opcion">
+                <input type="checkbox" th:field="*{activo}">
+                Marca activa (si la pausas, deja de mostrarse en el sitio)
+            </label>
+            <div class="acciones">
+                <button type="submit" class="boton">Guardar marca</button>
+                <a class="boton boton-linea" th:href="@{/empresa/marcas}">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

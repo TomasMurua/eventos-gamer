@@ -73,6 +73,17 @@ public class EventoForm {
     @Max(value = 100000, message = "Máximo 100.000 cupos")
     private Integer cupos;
 
+    private boolean estacionamiento;
+
+    private boolean locomocion;
+
+    private boolean comida;
+
+    private boolean alojamiento;
+
+    @Size(max = 500, message = "Hasta 500 caracteres")
+    private String expositores;
+
     public boolean online() {
         return "ONLINE".equals(modalidad);
     }
@@ -94,7 +105,52 @@ public class EventoForm {
         datos.put("requisitos", requisitos);
         datos.put("inscripcion", inscripcion);
         datos.put("cupos", cupos);
+        datos.put("estacionamiento", estacionamiento);
+        datos.put("locomocion", locomocion);
+        datos.put("comida", comida);
+        datos.put("alojamiento", alojamiento);
+        datos.put("expositores", expositores);
         return datos;
+    }
+
+    public boolean isEstacionamiento() {
+        return estacionamiento;
+    }
+
+    public void setEstacionamiento(boolean estacionamiento) {
+        this.estacionamiento = estacionamiento;
+    }
+
+    public boolean isLocomocion() {
+        return locomocion;
+    }
+
+    public void setLocomocion(boolean locomocion) {
+        this.locomocion = locomocion;
+    }
+
+    public boolean isComida() {
+        return comida;
+    }
+
+    public void setComida(boolean comida) {
+        this.comida = comida;
+    }
+
+    public boolean isAlojamiento() {
+        return alojamiento;
+    }
+
+    public void setAlojamiento(boolean alojamiento) {
+        this.alojamiento = alojamiento;
+    }
+
+    public String getExpositores() {
+        return expositores;
+    }
+
+    public void setExpositores(String expositores) {
+        this.expositores = expositores;
     }
 
     public String getNombre() {

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Mis marcas')}">
+    <title>Mis marcas | Los juegos como son</title>
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+
+<main class="contenedor seccion">
+    <div class="titulo-con-accion">
+        <h1 class="titulo-pagina">Mis marcas</h1>
+        <a class="boton" th:href="@{/empresa/marcas/nueva}">Nueva marca</a>
+    </div>
+    <p class="hoja-bajada">Elige en qué secciones del sitio aparece cada marca y en qué eventos vas a estar presente.</p>
+    <div th:replace="~{fragments :: mensajes}"></div>
+
+    <div class="tabla-contenedor" th:unless="${#lists.isEmpty(marcas)}">
+        <table class="tabla tabla-admin">
+            <caption class="solo-lector">Marcas de la empresa</caption>
+            <thead>
+            <tr>
+                <th scope="col">Marca</th>
+                <th scope="col">Secciones</th>
+                <th scope="col">Eventos</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${marcas}" th:classappend="${!m.activo()} ? 'fila-inactiva'">
+                <td>
+                    <strong th:text="${m.marca()}">NeonByte</strong>
+                    <span class="ayuda" th:text="${m.rubro() + ' · ' + m.mensaje()}">Periféricos · Mensaje</span>
+                </td>
+                <td th:text="${#lists.isEmpty(m.secciones())} ? 'Ninguna' : ${#strings.listJoin(m.secciones(), ', ')}">Inicio, Búsqueda</td>
+                <td>
+                    <ul class="lista-simple" th:unless="${#lists.isEmpty(m.eventos())}">
+                        <li th:each="e : ${m.eventos()}">
+                            <a th:href="@{/eventos/{id}(id=${e.id()})}" th:text="${e.nombre()}">Evento</a>
+                        </li>
+                    </ul>
+                    <span th:if="${#lists.isEmpty(m.eventos())}">Sin eventos</span>
+                </td>
+                <td th:text="${m.activo()} ? 'Activa' : 'Pausada'">Activa</td>
+                <td class="celda-acciones">
+                    <a th:href="@{/empresa/marcas/{id}/editar(id=${m.id()})}">Editar</a>
+                    <form method="post" class="form-en-linea" th:action="@{/empresa/marcas/{id}/eliminar(id=${m.id()})}">
+                        <button type="submit" class="boton-texto">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <div th:if="${#lists.isEmpty(marcas)}" class="vacio">
+        <p>Todavía no tienes marcas. Crea la primera para que aparezca en el sitio.</p>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

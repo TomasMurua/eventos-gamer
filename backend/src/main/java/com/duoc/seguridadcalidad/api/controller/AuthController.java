@@ -3,6 +3,7 @@ package com.duoc.seguridadcalidad.api.controller;
 import com.duoc.seguridadcalidad.api.dto.ErrorRespuesta;
 import com.duoc.seguridadcalidad.api.dto.LoginRequest;
 import com.duoc.seguridadcalidad.api.dto.LoginResponse;
+import com.duoc.seguridadcalidad.api.dto.RegistroEmpresaRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroResponse;
 import com.duoc.seguridadcalidad.api.model.Usuario;
@@ -10,29 +11,37 @@ import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import com.duoc.seguridadcalidad.api.security.IntentosLogin;
 import com.duoc.seguridadcalidad.api.security.JwtService;
 import com.duoc.seguridadcalidad.api.security.LimiteFrecuencia;
+import com.duoc.seguridadcalidad.api.security.TokensRevocados;
 import com.duoc.seguridadcalidad.api.service.RegistroService;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger("seguridad");
+
+    private static final String PREFIJO_BEARER = "Bearer ";
 
     /** Mismo mensaje para usuario inexistente y clave incorrecta, asi no se puede saber que cuentas existen. */
     private static final String CREDENCIALES_INVALIDAS = "Usuario o contraseña incorrectos";
@@ -43,12 +52,14 @@ public class AuthController {
     private final IntentosLogin intentos;
     private final RegistroService registro;
     private final LimiteFrecuencia limites;
+    private final TokensRevocados revocados;
     private final int maxRegistrosPorIp;
     private final Duration ventanaRegistros;
     private final String hashFicticio;
 
     public AuthController(UsuarioRepository usuarios, PasswordEncoder passwordEncoder, JwtService jwtService,
                           IntentosLogin intentos, RegistroService registro, LimiteFrecuencia limites,
+                          TokensRevocados revocados,
                           @Value("${app.registro.max-por-ip:5}") int maxRegistrosPorIp,
                           @Value("${app.registro.minutos-ventana:60}") long minutosVentana) {
         this.usuarios = usuarios;
@@ -57,6 +68,7 @@ public class AuthController {
         this.intentos = intentos;
         this.registro = registro;
         this.limites = limites;
+        this.revocados = revocados;
         this.maxRegistrosPorIp = maxRegistrosPorIp;
         this.ventanaRegistros = Duration.ofMinutes(minutosVentana);
         // Cuando el usuario no existe se compara contra este hash, para que la respuesta tarde lo mismo.
@@ -106,6 +118,20 @@ public class AuthController {
      */
     @PostMapping("/registro")
     public ResponseEntity<?> registrar(@Valid @RequestBody RegistroRequest request, HttpServletRequest http) {
+        return crearCuenta(http, () -> registro.registrar(request));
+    }
+
+    /**
+     * Publica: crea una cuenta de empresa (rol EMPRESA) para administrar marcas. Comparte el limite de cuentas
+     * nuevas por IP con el registro de personas.
+     */
+    @PostMapping("/registro-empresa")
+    public ResponseEntity<?> registrarEmpresa(@Valid @RequestBody RegistroEmpresaRequest request,
+                                              HttpServletRequest http) {
+        return crearCuenta(http, () -> registro.registrarEmpresa(request));
+    }
+
+    private ResponseEntity<?> crearCuenta(HttpServletRequest http, Supplier<Usuario> crear) {
         String ip = http.getRemoteAddr();
         String clave = "registro:" + LimiteFrecuencia.grupoIp(ip);
         if (!limites.intentar(clave, maxRegistrosPorIp, ventanaRegistros)) {
@@ -115,14 +141,57 @@ public class AuthController {
         }
         Usuario nuevo;
         try {
-            nuevo = registro.registrar(request);
+            nuevo = crear.get();
         } catch (RuntimeException e) {
             // Un registro rechazado (clave debil, duplicado) no consume el cupo de la IP
             limites.liberar(clave);
             throw e;
         }
-        log.info("Cuenta registrada: cuenta={} ip={}", nuevo.getUsername(), ip);
+        log.info("Cuenta registrada: cuenta={} rol={} ip={}", nuevo.getUsername(), nuevo.getRol(), ip);
         return ResponseEntity.status(HttpStatus.CREATED).body(new RegistroResponse(nuevo.getUsername(), nuevo.getNombre()));
+    }
+
+    /**
+     * Privada: cambia el token vigente por uno nuevo de la misma sesion. El token anterior queda revocado, asi que
+     * no sirve para una segunda renovacion ni para seguir llamando a la API. La sesion no se puede alargar mas alla
+     * del maximo desde el login: despues hay que volver a ingresar.
+     */
+    @PostMapping("/renovar")
+    public ResponseEntity<?> renovar(HttpServletRequest http) {
+        Claims claims = claimsDelHeader(http);
+        Optional<Usuario> usuario = usuarios.findByUsername(claims.getSubject()).filter(Usuario::isActivo);
+        Optional<JwtService.TokenEmitido> nuevo = usuario.flatMap(u -> jwtService.renovar(claims, u));
+        if (nuevo.isEmpty() || !revocados.revocar(claims.getId(), claims.getExpiration().toInstant())) {
+            log.warn("Renovacion de token rechazada: cuenta={} ip={}", claims.getSubject(), http.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorRespuesta(401, "La sesión expiró. Vuelve a ingresar."));
+        }
+        Usuario u = usuario.get();
+        log.info("Token renovado: cuenta={} ip={}", u.getUsername(), http.getRemoteAddr());
+        return ResponseEntity.ok(new LoginResponse(nuevo.get().token(), "Bearer", nuevo.get().expiraEnSegundos(),
+                u.getUsername(), u.getNombre(), u.getRol()));
+    }
+
+    /** Privada: cierra la sesion. El token queda revocado hasta su expiracion aunque alguien lo haya copiado. */
+    @PostMapping("/salir")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void salir(HttpServletRequest http) {
+        Claims claims = claimsDelHeader(http);
+        revocados.revocar(claims.getId(), claims.getExpiration().toInstant());
+        log.info("Sesion cerrada: cuenta={} ip={}", claims.getSubject(), http.getRemoteAddr());
+    }
+
+    /**
+     * Claims del token de la peticion. Estas rutas exigen autenticacion, asi que el filtro JWT ya valido la firma, la
+     * expiracion y que no este revocado; si de todas formas falta, se responde 401.
+     */
+    private Claims claimsDelHeader(HttpServletRequest http) {
+        String header = http.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(PREFIJO_BEARER)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return jwtService.validar(header.substring(PREFIJO_BEARER.length()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     /** Quita saltos de linea y caracteres de control (evita falsificar lineas del log) y limita el largo. */

@@ -1,5 +1,6 @@
 package com.duoc.seguridadcalidad.api.controller;
 
+import com.duoc.seguridadcalidad.api.dto.BannerDto;
 import com.duoc.seguridadcalidad.api.dto.ComentarioRequest;
 import com.duoc.seguridadcalidad.api.dto.CompartidoDto;
 import com.duoc.seguridadcalidad.api.dto.CompartirRequest;
@@ -15,6 +16,7 @@ import com.duoc.seguridadcalidad.api.dto.ValoracionRequest;
 import com.duoc.seguridadcalidad.api.error.ConflictoException;
 import com.duoc.seguridadcalidad.api.model.MedioEvento;
 import com.duoc.seguridadcalidad.api.model.Modalidad;
+import com.duoc.seguridadcalidad.api.model.SeccionSitio;
 import com.duoc.seguridadcalidad.api.service.ComunidadService;
 import com.duoc.seguridadcalidad.api.service.EventoService;
 import com.duoc.seguridadcalidad.api.service.MedioService;
@@ -70,6 +72,12 @@ public class EventoController {
     @GetMapping("/portada")
     public Portada portada() {
         return service.portada();
+    }
+
+    /** Publica: avisos de las marcas que eligieron una seccion del sitio (INICIO, BUSQUEDA o EVENTOS). */
+    @GetMapping("/publicidad")
+    public List<BannerDto> publicidad(@RequestParam SeccionSitio seccion) {
+        return service.publicidad(seccion);
     }
 
     /** Publica: valores para armar los filtros del buscador. */

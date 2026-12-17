@@ -108,7 +108,7 @@ class WebSecurityConfigTest {
 
     @Test
     void respuestasIncluyenLaPoliticaDeContenidoCompleta() throws Exception {
-        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of()));
+        when(backend.portada()).thenReturn(new Portada(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         mvc.perform(get("/eventos").secure(true))
                 .andExpect(header().string("Content-Security-Policy",

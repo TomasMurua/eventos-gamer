@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Editar perfil')}">
+    <title>Editar perfil | Los juegos como son</title>
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+
+<main class="contenedor hoja-contenedor hoja-ancha">
+    <section class="hoja">
+        <h1 class="titulo-pagina">Editar perfil</h1>
+        <p class="hoja-bajada">Tu nombre de usuario y tu correo no cambian desde aquí.</p>
+
+        <p th:if="${errorGeneral}" class="aviso aviso-error" role="alert" th:text="${errorGeneral}">Error</p>
+
+        <form th:action="@{/perfil/editar}" th:object="${form}" method="post" class="formulario" novalidate>
+            <div class="campo" th:classappend="${#fields.hasErrors('nombre')} ? 'con-error'">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" type="text" th:field="*{nombre}" autocomplete="name" maxlength="80" required>
+                <p class="error-campo" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">Error</p>
+            </div>
+            <div class="campo" th:classappend="${#fields.hasErrors('juegosInteres')} ? 'con-error'">
+                <label for="juegosInteres">Juegos de interés</label>
+                <input id="juegosInteres" type="text" th:field="*{juegosInteres}" maxlength="255"
+                       placeholder="Ej: Street Fighter 6, Celeste">
+                <p class="ayuda">Sepáralos con comas. Te avisamos de los próximos eventos de esos juegos.</p>
+                <p class="error-campo" th:if="${#fields.hasErrors('juegosInteres')}" th:errors="*{juegosInteres}">Error</p>
+            </div>
+            <fieldset class="campo avatares" th:classappend="${#fields.hasErrors('avatar')} ? 'con-error'">
+                <legend>Avatar</legend>
+                <label th:each="a : ${avatares}" class="avatar-opcion">
+                    <input type="radio" name="avatar" th:value="${a.key}" th:checked="${a.key == form.avatar}">
+                    <img th:src="@{/img/avatares/{a}.svg(a=${a.key})}" alt="" width="64" height="64">
+                    <span th:text="${a.value}">Control</span>
+                </label>
+                <p class="error-campo" th:if="${#fields.hasErrors('avatar')}" th:errors="*{avatar}">Error</p>
+            </fieldset>
+            <fieldset class="campo opciones">
+                <legend>Avisos</legend>
+                <label class="opcion">
+                    <input type="checkbox" th:field="*{notifEventos}">
+                    Próximos eventos de mis juegos de interés
+                </label>
+                <label class="opcion">
+                    <input type="checkbox" th:field="*{notifComentarios}">
+                    Comentarios nuevos en los eventos que publiqué
+                </label>
+            </fieldset>
+            <div class="acciones">
+                <button type="submit" class="boton">Guardar cambios</button>
+                <a class="boton boton-linea" th:href="@{/perfil}">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

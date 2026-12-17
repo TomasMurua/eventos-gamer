@@ -43,6 +43,7 @@ public class UsuariosIniciales implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         actualizar("ana", passwordUsuario);
         actualizar("diego", passwordUsuario);
+        actualizar("neonbyte", passwordUsuario);
         if (passwordAdmin.isBlank()) {
             log.warn("APP_PASSWORD_ADMIN no esta definida: la cuenta admin no podra iniciar sesion");
         }

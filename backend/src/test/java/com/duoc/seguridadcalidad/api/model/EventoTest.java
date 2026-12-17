@@ -56,4 +56,26 @@ class EventoTest {
         // Los eventos cargados por el equipo no tienen autor
         assertThat(evento(null).esAutor(autor)).isFalse();
     }
+
+    @Test
+    void serviciosYExpositores() {
+        Evento e = evento(null);
+        assertThat(e.isEstacionamiento()).isFalse();
+        assertThat(e.getExpositores()).isNull();
+        assertThat(e.listaExpositores()).isEmpty();
+
+        e.definirServicios(true, false, true, false, "Estudio Pudú\n\n  Club Retro  \n");
+
+        assertThat(e.isEstacionamiento()).isTrue();
+        assertThat(e.isLocomocion()).isFalse();
+        assertThat(e.isComida()).isTrue();
+        assertThat(e.isAlojamiento()).isFalse();
+        assertThat(e.getExpositores()).startsWith("Estudio");
+        assertThat(e.listaExpositores()).containsExactly("Estudio Pudú", "Club Retro");
+
+        e.definirServicios(false, true, false, true, "   ");
+        assertThat(e.isLocomocion()).isTrue();
+        assertThat(e.isAlojamiento()).isTrue();
+        assertThat(e.listaExpositores()).isEmpty();
+    }
 }

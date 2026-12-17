@@ -9,7 +9,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 
-/** Datos para publicar un evento. El autor, la fecha de publicacion y la popularidad los pone el servidor. */
+/**
+ * Datos para publicar un evento. El autor, la fecha de publicacion y la popularidad los pone el servidor. Los servicios
+ * que no vienen se toman como no disponibles; los expositores van uno por linea.
+ */
 public record NuevoEventoRequest(
         @NotBlank @Size(max = 120) String nombre,
         @NotBlank @Size(max = 80) String videojuego,
@@ -25,5 +28,10 @@ public record NuevoEventoRequest(
         @NotBlank @Size(max = 4000) String descripcion,
         @NotBlank @Size(max = 2000) String requisitos,
         @NotBlank @Size(max = 2000) String inscripcion,
-        @Min(1) @Max(100000) Integer cupos) {
+        @Min(1) @Max(100000) Integer cupos,
+        Boolean estacionamiento,
+        Boolean locomocion,
+        Boolean comida,
+        Boolean alojamiento,
+        @Size(max = 500) String expositores) {
 }

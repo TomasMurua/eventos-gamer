@@ -8,8 +8,10 @@ import com.duoc.seguridadcalidad.api.dto.NuevoEventoRequest;
 import com.duoc.seguridadcalidad.api.dto.Portada;
 import com.duoc.seguridadcalidad.api.error.DemasiadasSolicitudesException;
 import com.duoc.seguridadcalidad.api.error.SolicitudInvalidaException;
+import com.duoc.seguridadcalidad.api.model.Banner;
 import com.duoc.seguridadcalidad.api.model.Evento;
 import com.duoc.seguridadcalidad.api.model.Modalidad;
+import com.duoc.seguridadcalidad.api.model.SeccionSitio;
 import com.duoc.seguridadcalidad.api.model.Usuario;
 import com.duoc.seguridadcalidad.api.repository.BannerRepository;
 import com.duoc.seguridadcalidad.api.repository.EventoRepository;
@@ -47,6 +49,12 @@ public class EventoService {
     /** Maximo de eventos que un usuario puede publicar en 24 horas. */
     static final int EVENTOS_POR_DIA = 10;
 
+    /** Cantidad de proximos eventos en la portada. */
+    static final int PROXIMOS = 6;
+
+    /** Maximo de expositores por evento. */
+    static final int MAX_EXPOSITORES = 12;
+
     private final EventoRepository eventos;
     private final BannerRepository banners;
     private final UsuarioRepository usuarios;
@@ -69,8 +77,20 @@ public class EventoService {
                 eventos.findAllByOrderByPublicadoEnDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
                 eventos.findAllByOrderByPopularidadDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
                 eventos.findByDestacadoTrueOrderByFechaHoraAsc().stream().map(EventoResumen::de).toList(),
-                banners.findByActivoTrue().stream().map(BannerDto::de).toList(),
-                comunidad.muro());
+                banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc().stream().map(BannerDto::de).toList(),
+                comunidad.muro(),
+                eventos.findByFechaHoraAfterOrderByFechaHoraAsc(LocalDateTime.now(), PageRequest.of(0, PROXIMOS))
+                        .stream().map(EventoResumen::de).toList());
+    }
+
+    /** Publicidad de las marcas activas que eligieron una seccion del sitio (INICIO, BUSQUEDA o EVENTOS). */
+    public List<BannerDto> publicidad(SeccionSitio seccion) {
+        List<Banner> lista = switch (seccion) {
+            case INICIO -> banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc();
+            case BUSQUEDA -> banners.findByActivoTrueAndEnBusquedaTrueOrderByIdAsc();
+            case EVENTOS -> banners.findByActivoTrueAndEnEventosTrueOrderByIdAsc();
+        };
+        return lista.stream().map(BannerDto::de).toList();
     }
 
     public Filtros filtros() {
@@ -121,7 +141,9 @@ public class EventoService {
             List<EventoDetalle.Medio> lista = medios.findByEventoIdOrderBySubidoEnAsc(id).stream()
                     .map(m -> new EventoDetalle.Medio(m.getId(), m.getTipo().name(), m.getDescripcion()))
                     .toList();
-            return EventoDetalle.de(e, editable, lista, comunidad.resumen(id, quien));
+            List<BannerDto> presentes = banners.presentesEn(id).stream().map(BannerDto::de).toList();
+            return EventoDetalle.de(e, editable, lista, comunidad.resumen(id, quien), presentes,
+                    publicidad(SeccionSitio.EVENTOS));
         });
     }
 
@@ -161,8 +183,24 @@ public class EventoService {
                 r.modalidad(), Textos.limpiar(r.pais()), ciudad, r.fechaHora(), ubicacion, enlace,
                 Textos.limpiar(r.organizador()), Textos.limpiar(r.resumen()), Textos.limpiar(r.descripcion()),
                 Textos.limpiar(r.requisitos()), Textos.limpiar(r.inscripcion()), r.cupos(), autor, LocalDateTime.now()));
+        evento.definirServicios(Boolean.TRUE.equals(r.estacionamiento()), Boolean.TRUE.equals(r.locomocion()),
+                Boolean.TRUE.equals(r.comida()), Boolean.TRUE.equals(r.alojamiento()), expositores(r.expositores()));
         log.info("Evento publicado: id={} autor={}", evento.getId(), autor.getUsername());
         return EventoResumen.de(evento);
+    }
+
+    /** Expositores uno por linea, sin lineas vacias ni espacios de mas, hasta MAX_EXPOSITORES. */
+    static String expositores(String texto) {
+        String limpio = Textos.limpiar(texto);
+        if (limpio == null) {
+            return null;
+        }
+        List<String> lineas = limpio.lines().map(l -> l.trim().replaceAll("\\s+", " ")).filter(l -> !l.isEmpty())
+                .distinct().toList();
+        if (lineas.size() > MAX_EXPOSITORES) {
+            throw new SolicitudInvalidaException("Indica hasta " + MAX_EXPOSITORES + " expositores");
+        }
+        return String.join("\n", lineas);
     }
 
     /** Solo enlaces https con servidor, para que nadie pueda guardar un enlace "javascript:" en la pagina. */

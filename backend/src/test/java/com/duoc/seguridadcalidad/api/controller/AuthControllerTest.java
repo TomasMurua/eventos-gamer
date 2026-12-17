@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.duoc.seguridadcalidad.api.dto.ErrorRespuesta;
 import com.duoc.seguridadcalidad.api.dto.LoginRequest;
 import com.duoc.seguridadcalidad.api.dto.LoginResponse;
+import com.duoc.seguridadcalidad.api.dto.RegistroEmpresaRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroRequest;
 import com.duoc.seguridadcalidad.api.dto.RegistroResponse;
 import com.duoc.seguridadcalidad.api.error.ConflictoException;
@@ -16,6 +17,7 @@ import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
 import com.duoc.seguridadcalidad.api.security.IntentosLogin;
 import com.duoc.seguridadcalidad.api.security.JwtService;
 import com.duoc.seguridadcalidad.api.security.LimiteFrecuencia;
+import com.duoc.seguridadcalidad.api.security.TokensRevocados;
 import com.duoc.seguridadcalidad.api.service.RegistroService;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
@@ -38,14 +41,15 @@ class AuthControllerTest {
 
     /** BCrypt de costo bajo para que la prueba sea rapida. */
     final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    final JwtService jwt = new JwtService("clave-de-pruebas-que-tiene-mas-de-32-bytes-de-largo", 30);
+    final JwtService jwt = new JwtService("clave-de-pruebas-que-tiene-mas-de-32-bytes-de-largo", 30, 12);
     final LimiteFrecuencia limites = new LimiteFrecuencia();
+    final TokensRevocados revocados = new TokensRevocados();
     AuthController controller;
     Usuario ana;
 
     @BeforeEach
     void preparar() {
-        controller = new AuthController(usuarios, encoder, jwt, new IntentosLogin(2, 20, 15), registro, limites, 1, 60);
+        controller = new AuthController(usuarios, encoder, jwt, new IntentosLogin(2, 20, 15), registro, limites, revocados, 1, 60);
         ana = new Usuario("ana", "ana@correo.cl", "Ana Rojas", encoder.encode("Gamer2026!"), "USER");
     }
 
@@ -111,5 +115,65 @@ class AuthControllerTest {
         assertThat(AuthController.paraLog("ana\nINFO falso")).isEqualTo("ana_INFO falso");
         assertThat(AuthController.paraLog("x".repeat(50))).isEqualTo("x".repeat(40) + "...");
         assertThat(AuthController.paraLog("corto")).isEqualTo("corto");
+    }
+
+    @Test
+    void registroDeEmpresaUsaElMismoCupoPorIp() {
+        RegistroEmpresaRequest req = new RegistroEmpresaRequest("Pixel Co", "pixelco", "v@pixel.cl", "Marcas2026xy");
+        when(registro.registrarEmpresa(any()))
+                .thenReturn(new Usuario("pixelco", "v@pixel.cl", "Pixel Co", "hash", "EMPRESA"));
+
+        ResponseEntity<?> creado = controller.registrarEmpresa(req, desde("5.5.5.5"));
+        assertThat(creado.getStatusCode().value()).isEqualTo(201);
+        assertThat(((RegistroResponse) creado.getBody()).nombre()).isEqualTo("Pixel Co");
+        assertThat(controller.registrarEmpresa(req, desde("5.5.5.5")).getStatusCode().value()).isEqualTo(429);
+    }
+
+    static MockHttpServletRequest conToken(String token) {
+        MockHttpServletRequest r = desde("6.6.6.6");
+        if (token != null) {
+            r.addHeader("Authorization", "Bearer " + token);
+        }
+        return r;
+    }
+
+    @Test
+    void renuevaUnaSolaVezYRevocaElTokenAnterior() {
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+        String token = jwt.generar(ana);
+
+        ResponseEntity<?> r = controller.renovar(conToken(token));
+
+        assertThat(r.getStatusCode().value()).isEqualTo(200);
+        LoginResponse nuevo = (LoginResponse) r.getBody();
+        assertThat(nuevo.token()).isNotEqualTo(token);
+        assertThat(nuevo.username()).isEqualTo("ana");
+        assertThat(revocados.revocado(jwt.validar(token).orElseThrow().getId())).isTrue();
+        // El mismo token no sirve para una segunda renovacion
+        assertThat(controller.renovar(conToken(token)).getStatusCode().value()).isEqualTo(401);
+    }
+
+    @Test
+    void noRenuevaCuentasDesactivadasNiSinToken() {
+        String token = jwt.generar(ana);
+        ana.setActivo(false);
+        when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
+        assertThat(controller.renovar(conToken(token)).getStatusCode().value()).isEqualTo(401);
+
+        assertThatThrownBy(() -> controller.renovar(conToken(null)))
+                .isInstanceOf(ResponseStatusException.class);
+        MockHttpServletRequest basic = desde("6.6.6.6");
+        basic.addHeader("Authorization", "Basic YW5h");
+        assertThatThrownBy(() -> controller.renovar(basic))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.salir(conToken("no-es-un-token")))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void salirRevocaElToken() {
+        String token = jwt.generar(ana);
+        controller.salir(conToken(token));
+        assertThat(revocados.revocado(jwt.validar(token).orElseThrow().getId())).isTrue();
     }
 }

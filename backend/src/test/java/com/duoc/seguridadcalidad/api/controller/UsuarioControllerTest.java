@@ -1,52 +1,43 @@
 package com.duoc.seguridadcalidad.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import com.duoc.seguridadcalidad.api.dto.AvisoDto;
+import com.duoc.seguridadcalidad.api.dto.PerfilRequest;
 import com.duoc.seguridadcalidad.api.dto.UsuarioDto;
-import com.duoc.seguridadcalidad.api.model.Usuario;
-import com.duoc.seguridadcalidad.api.repository.UsuarioRepository;
+import com.duoc.seguridadcalidad.api.service.PerfilService;
 import java.security.Principal;
-import java.util.Optional;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class UsuarioControllerTest {
 
     @Mock
-    UsuarioRepository usuarios;
+    PerfilService perfiles;
 
     @InjectMocks
     UsuarioController controller;
 
-    Principal principal(String nombre) {
-        return () -> nombre;
-    }
+    final Principal ana = () -> "ana";
+    final UsuarioDto perfil = new UsuarioDto("ana", "ana@correo.cl", "Ana", "USER", "Celeste", "corona", true, false);
 
     @Test
-    void devuelveLosDatosDelDuenoDelToken() {
-        when(usuarios.findByUsername("ana"))
-                .thenReturn(Optional.of(new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER")));
+    void usaSiempreElUsuarioDelToken() {
+        when(perfiles.perfil("ana")).thenReturn(perfil);
+        PerfilRequest cambio = new PerfilRequest("Ana", "Celeste", "corona", true, false);
+        when(perfiles.actualizar("ana", cambio)).thenReturn(perfil);
+        AvisoDto aviso = new AvisoDto("EVENTO", "Próximo evento de Celeste", 9L, "Maratón", LocalDateTime.now());
+        when(perfiles.avisos("ana")).thenReturn(List.of(aviso));
 
-        UsuarioDto yo = controller.yo(principal("ana"));
-
-        assertThat(yo.username()).isEqualTo("ana");
-        assertThat(yo.email()).isEqualTo("ana@correo.cl");
-        assertThat(yo.rol()).isEqualTo("USER");
-    }
-
-    @Test
-    void usuarioBorradoDevuelve404() {
-        when(usuarios.findByUsername("fantasma")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> controller.yo(principal("fantasma")))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+        assertThat(controller.yo(ana)).isSameAs(perfil);
+        assertThat(controller.actualizar(cambio, ana)).isSameAs(perfil);
+        assertThat(controller.avisos(ana)).containsExactly(aviso);
     }
 }

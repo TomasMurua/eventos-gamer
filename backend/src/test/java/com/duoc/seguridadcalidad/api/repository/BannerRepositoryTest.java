@@ -28,9 +28,9 @@ class BannerRepositoryTest {
     @Test
     void soloDevuelveLosAvisosActivos() {
         assertThat(banners.findByActivoTrue()).extracting(Banner::getMarca)
-                .containsExactlyInAnyOrder("NeonByte", "Fibra Ultra", "Silla Pro Arena");
+                .containsExactlyInAnyOrder("NeonByte", "NeonByte Audio", "Fibra Ultra", "Silla Pro Arena");
         jdbc.update("update banners set activo = false where marca = 'NeonByte'");
         assertThat(banners.findByActivoTrue()).extracting(Banner::getMarca)
-                .doesNotContain("NeonByte").hasSize(2).allMatch(m -> !m.isBlank());
+                .doesNotContain("NeonByte").hasSize(3).allMatch(m -> !m.isBlank());
     }
 }
