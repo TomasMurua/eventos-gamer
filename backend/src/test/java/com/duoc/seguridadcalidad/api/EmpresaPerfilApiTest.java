@@ -174,29 +174,49 @@ class EmpresaPerfilApiTest {
                 .andExpect(jsonPath("$.errores.nombre").exists());
     }
 
-    @Test
-    void elTokenSeRenuevaUnaVezYSeRevocaAlSalir() throws Exception {
-        Usuario u = ApoyoPruebas.crearUsuario(usuarios, encoder, "jwt", "USER");
-        String original = ApoyoPruebas.token(mvc, mapper, u.getUsername(), ApoyoPruebas.CLAVE);
-
-        String body = mvc.perform(post("/api/auth/renovar").header(HttpHeaders.AUTHORIZATION, original))
+    String renovar(String token) throws Exception {
+        String body = mvc.perform(post("/api/auth/renovar").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tipo").value("Bearer"))
                 .andReturn().getResponse().getContentAsString();
-        String renovado = "Bearer " + mapper.readTree(body).get("token").asString();
+        return "Bearer " + mapper.readTree(body).get("token").asString();
+    }
 
-        // El token anterior quedo revocado: no sirve para la API ni para renovar otra vez
-        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, original))
-                .andExpect(status().isUnauthorized());
+    @Test
+    void reusarUnTokenYaRenovadoCortaTodaLaSesion() throws Exception {
+        Usuario u = ApoyoPruebas.crearUsuario(usuarios, encoder, "jwt", "USER");
+        String original = ApoyoPruebas.token(mvc, mapper, u.getUsername(), ApoyoPruebas.CLAVE);
+        String renovado = renovar(original);
+
+        // Las peticiones que ya iban con el token anterior siguen funcionando unos segundos
+        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, original)).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, renovado)).andExpect(status().isOk());
+
+        // Renovar otra vez con el token anterior es señal de que alguien lo copio: se corta la sesion completa
         mvc.perform(post("/api/auth/renovar").header(HttpHeaders.AUTHORIZATION, original))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, renovado))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, original))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void salirRevocaElTokenYLosQueSeRenovaronDesdeElMismoLogin() throws Exception {
+        Usuario u = ApoyoPruebas.crearUsuario(usuarios, encoder, "salir", "USER");
+        String original = ApoyoPruebas.token(mvc, mapper, u.getUsername(), ApoyoPruebas.CLAVE);
+        String renovado = renovar(original);
 
         mvc.perform(post("/api/auth/salir").header(HttpHeaders.AUTHORIZATION, renovado))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, renovado))
                 .andExpect(status().isUnauthorized());
+        // El token anterior todavia estaba en su gracia, pero tambien queda fuera
+        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, original))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/auth/renovar")).andExpect(status().isUnauthorized());
+        // Otro login de la misma persona no se ve afectado
+        String otro = ApoyoPruebas.token(mvc, mapper, u.getUsername(), ApoyoPruebas.CLAVE);
+        mvc.perform(get("/api/usuarios/me").header(HttpHeaders.AUTHORIZATION, otro)).andExpect(status().isOk());
     }
 }

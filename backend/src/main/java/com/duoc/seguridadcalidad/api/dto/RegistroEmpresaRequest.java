@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
  */
 public record RegistroEmpresaRequest(
         @NotBlank @Size(min = 2, max = 80)
-        @Pattern(regexp = "^[\\p{L}\\p{N} .,&'-]+$", message = "solo puede tener letras, números, espacios y . , & ' -")
+        @Pattern(regexp = Nombres.CUENTA, message = Nombres.MENSAJE_CUENTA)
         String nombre,
 
         @NotBlank @Size(min = 3, max = 40)

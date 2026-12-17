@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
  */
 public record PerfilRequest(
         @NotBlank @Size(min = 2, max = 80)
-        @Pattern(regexp = "^[\\p{L} .'-]+$", message = "solo puede tener letras, espacios, puntos, apóstrofos y guiones")
+        @Pattern(regexp = Nombres.CUENTA, message = Nombres.MENSAJE_CUENTA)
         String nombre,
 
         @Size(max = 255)

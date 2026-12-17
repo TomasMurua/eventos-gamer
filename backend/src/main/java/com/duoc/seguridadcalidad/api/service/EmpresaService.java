@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -62,6 +63,8 @@ public class EmpresaService {
     @Transactional
     public MarcaDto crear(String username, MarcaRequest r) {
         Usuario empresa = empresa(username);
+        // Bloquea la fila de la empresa: dos altas simultaneas no pueden saltarse el maximo de marcas
+        usuarios.bloquear(empresa.getId());
         if (banners.countByEmpresaId(empresa.getId()) >= MAX_MARCAS) {
             throw new ConflictoException("Llegaste al máximo de " + MAX_MARCAS + " marcas por empresa");
         }
@@ -104,11 +107,14 @@ public class EmpresaService {
             throw new SolicitudInvalidaException("Elige al menos una sección o un evento donde mostrar la marca");
         }
         marca.actualizar(nombre, mensaje, rubro, r.activo(), r.enInicio(), r.enBusqueda(), r.enEventos(),
-                eventosElegidos(r.eventos()));
+                eventosElegidos(r.eventos(), marca.getEventos()));
     }
 
-    /** Los eventos tienen que existir. Los ids repetidos se cuentan una vez. */
-    private Set<Evento> eventosElegidos(List<Long> ids) {
+    /**
+     * Los eventos tienen que existir y no haber ocurrido todavia. Los que la marca ya tenia se pueden conservar aunque
+     * hayan pasado, para que editar otro dato no los quite. Los ids repetidos se cuentan una vez.
+     */
+    private Set<Evento> eventosElegidos(List<Long> ids, Set<Evento> actuales) {
         if (ids == null || ids.isEmpty()) {
             return Set.of();
         }
@@ -116,6 +122,13 @@ public class EmpresaService {
         List<Evento> encontrados = eventos.findAllById(unicos);
         if (encontrados.size() != unicos.size()) {
             throw new SolicitudInvalidaException("Alguno de los eventos elegidos no existe");
+        }
+        LocalDateTime ahora = LocalDateTime.now();
+        Set<Long> yaElegidos = actuales.stream().map(Evento::getId).collect(Collectors.toSet());
+        for (Evento e : encontrados) {
+            if (e.getFechaHora().isBefore(ahora) && !yaElegidos.contains(e.getId())) {
+                throw new SolicitudInvalidaException("Solo puedes elegir eventos que todavía no ocurren");
+            }
         }
         return new LinkedHashSet<>(encontrados);
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.duoc.seguridadcalidad.api.dto.BannerDto;
@@ -91,7 +92,7 @@ class EventoServiceTest {
 
         assertThat(r.nombre()).isEqualTo("Encuentro Retro");
         assertThat(r.categoria()).isEqualTo("Retro");
-        org.mockito.Mockito.verify(eventos).save(guardado.capture());
+        verify(eventos).save(guardado.capture());
         assertThat(guardado.getValue().getUbicacion()).isNull();
         assertThat(guardado.getValue().getEnlaceAcceso()).isEqualTo("https://twitch.tv/canal");
         assertThat(guardado.getValue().esAutor(ana)).isTrue();
@@ -105,7 +106,7 @@ class EventoServiceTest {
 
         service.publicar(evento("LAN PARTY", Modalidad.PRESENCIAL, "Talca", "Gimnasio", "https://x.cl"), "ana");
 
-        org.mockito.Mockito.verify(eventos).save(guardado.capture());
+        verify(eventos).save(guardado.capture());
         assertThat(guardado.getValue().getEnlaceAcceso()).isNull();
         assertThat(guardado.getValue().getCategoria()).isEqualTo("LAN Party");
     }
@@ -188,7 +189,7 @@ class EventoServiceTest {
         when(eventos.findAllByOrderByPublicadoEnDesc(any())).thenReturn(List.of());
         when(eventos.findAllByOrderByPopularidadDesc(any())).thenReturn(List.of());
         when(eventos.findByDestacadoTrueOrderByFechaHoraAsc()).thenReturn(List.of());
-        when(banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc()).thenReturn(List.of());
+        when(banners.publicablesEnInicio()).thenReturn(List.of());
         when(eventos.findByFechaHoraAfterOrderByFechaHoraAsc(any(), any())).thenReturn(List.of());
         when(comunidad.muro()).thenReturn(List.of());
         assertThat(service.portada().recientes()).isEmpty();
@@ -214,7 +215,7 @@ class EventoServiceTest {
 
         service.publicar(r, "ana");
 
-        org.mockito.Mockito.verify(eventos).save(guardado.capture());
+        verify(eventos).save(guardado.capture());
         Evento e = guardado.getValue();
         assertThat(e.isEstacionamiento()).isTrue();
         assertThat(e.isLocomocion()).isFalse();
@@ -237,9 +238,9 @@ class EventoServiceTest {
     void publicidadPorSeccionYMarcasPresentesEnElDetalle() {
         Banner b = mock(Banner.class);
         when(b.getMarca()).thenReturn("NeonByte");
-        when(banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc()).thenReturn(List.of(b));
-        when(banners.findByActivoTrueAndEnBusquedaTrueOrderByIdAsc()).thenReturn(List.of(b));
-        when(banners.findByActivoTrueAndEnEventosTrueOrderByIdAsc()).thenReturn(List.of());
+        when(banners.publicablesEnInicio()).thenReturn(List.of(b));
+        when(banners.publicablesEnBusqueda()).thenReturn(List.of(b));
+        when(banners.publicablesEnEventos()).thenReturn(List.of());
         assertThat(service.publicidad(SeccionSitio.INICIO)).hasSize(1);
         assertThat(service.publicidad(SeccionSitio.BUSQUEDA))
                 .extracting(BannerDto::marca).containsExactly("NeonByte");
@@ -258,5 +259,29 @@ class EventoServiceTest {
                 .containsExactly("NeonByte");
         assertThat(d.publicidad()).isEmpty();
         assertThat(d.expositores()).containsExactly("Club Retro");
+    }
+
+    @Test
+    void unEventoRechazadoNoGastaElCupoDelDia() {
+        puedePublicar();
+        assertThatThrownBy(() -> service.publicar(evento("no-existe", Modalidad.ONLINE, null, null,
+                "https://twitch.tv/x"), "ana")).isInstanceOf(SolicitudInvalidaException.class);
+        verify(limites).liberar("evento:ana");
+    }
+
+    @Test
+    void losServiciosVanEnElMismoInsert() {
+        puedePublicar();
+        // El usuario de MySQL no puede hacer UPDATE en eventos: al guardar ya tienen que venir los servicios
+        when(eventos.save(any())).thenAnswer(i -> {
+            Evento e = i.getArgument(0);
+            assertThat(e.isEstacionamiento()).isTrue();
+            assertThat(e.listaExpositores()).containsExactly("Club Retro");
+            return e;
+        });
+        service.publicar(new NuevoEventoRequest("Feria", "Tetris", "Retro", Modalidad.ONLINE, "Chile", null,
+                LocalDateTime.now().plusDays(3), null, "https://twitch.tv/x", "Club", "Resumen", "Desc", "Req",
+                "Ins", null, true, false, false, false, "Club Retro"), "ana");
+        verify(eventos).save(any());
     }
 }

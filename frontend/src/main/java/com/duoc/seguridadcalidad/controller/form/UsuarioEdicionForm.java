@@ -13,7 +13,7 @@ public class UsuarioEdicionForm {
 
     @NotBlank(message = "Escribe el nombre completo")
     @Size(min = 2, max = 80, message = "El nombre debe tener entre 2 y 80 caracteres")
-    @Pattern(regexp = "^[\\p{L} .'-]*$", message = "El nombre solo puede tener letras, espacios, puntos y guiones")
+    @Pattern(regexp = Nombres.CUENTA, message = Nombres.MENSAJE_CUENTA)
     private String nombre;
 
     @NotBlank(message = "Escribe el correo")

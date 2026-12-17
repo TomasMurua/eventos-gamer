@@ -77,7 +77,7 @@ public class EventoService {
                 eventos.findAllByOrderByPublicadoEnDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
                 eventos.findAllByOrderByPopularidadDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
                 eventos.findByDestacadoTrueOrderByFechaHoraAsc().stream().map(EventoResumen::de).toList(),
-                banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc().stream().map(BannerDto::de).toList(),
+                banners.publicablesEnInicio().stream().map(BannerDto::de).toList(),
                 comunidad.muro(),
                 eventos.findByFechaHoraAfterOrderByFechaHoraAsc(LocalDateTime.now(), PageRequest.of(0, PROXIMOS))
                         .stream().map(EventoResumen::de).toList());
@@ -86,9 +86,9 @@ public class EventoService {
     /** Publicidad de las marcas activas que eligieron una seccion del sitio (INICIO, BUSQUEDA o EVENTOS). */
     public List<BannerDto> publicidad(SeccionSitio seccion) {
         List<Banner> lista = switch (seccion) {
-            case INICIO -> banners.findByActivoTrueAndEnInicioTrueOrderByIdAsc();
-            case BUSQUEDA -> banners.findByActivoTrueAndEnBusquedaTrueOrderByIdAsc();
-            case EVENTOS -> banners.findByActivoTrueAndEnEventosTrueOrderByIdAsc();
+            case INICIO -> banners.publicablesEnInicio();
+            case BUSQUEDA -> banners.publicablesEnBusqueda();
+            case EVENTOS -> banners.publicablesEnEventos();
         };
         return lista.stream().map(BannerDto::de).toList();
     }
@@ -161,6 +161,16 @@ public class EventoService {
             log.warn("Limite de eventos publicados alcanzado: usuario={}", username);
             throw new DemasiadasSolicitudesException("Publicaste muchos eventos hoy. Intenta mañana.");
         }
+        try {
+            return guardar(r, autor);
+        } catch (RuntimeException e) {
+            // Un evento rechazado (datos invalidos) no consume el cupo del dia
+            limites.liberar(clave);
+            throw e;
+        }
+    }
+
+    private EventoResumen guardar(NuevoEventoRequest r, Usuario autor) {
         String categoria = CATEGORIAS.stream().filter(c -> c.equalsIgnoreCase(r.categoria().trim())).findFirst()
                 .orElseThrow(() -> new SolicitudInvalidaException("La categoría no es válida"));
 
@@ -179,12 +189,14 @@ public class EventoService {
             ubicacion = null;
         }
 
-        Evento evento = eventos.save(new Evento(Textos.limpiar(r.nombre()), Textos.limpiar(r.videojuego()), categoria,
+        Evento nuevo = new Evento(Textos.limpiar(r.nombre()), Textos.limpiar(r.videojuego()), categoria,
                 r.modalidad(), Textos.limpiar(r.pais()), ciudad, r.fechaHora(), ubicacion, enlace,
                 Textos.limpiar(r.organizador()), Textos.limpiar(r.resumen()), Textos.limpiar(r.descripcion()),
-                Textos.limpiar(r.requisitos()), Textos.limpiar(r.inscripcion()), r.cupos(), autor, LocalDateTime.now()));
-        evento.definirServicios(Boolean.TRUE.equals(r.estacionamiento()), Boolean.TRUE.equals(r.locomocion()),
+                Textos.limpiar(r.requisitos()), Textos.limpiar(r.inscripcion()), r.cupos(), autor, LocalDateTime.now());
+        // Todo va en el INSERT: el usuario de la base de datos no tiene permiso de UPDATE sobre eventos
+        nuevo.definirServicios(Boolean.TRUE.equals(r.estacionamiento()), Boolean.TRUE.equals(r.locomocion()),
                 Boolean.TRUE.equals(r.comida()), Boolean.TRUE.equals(r.alojamiento()), expositores(r.expositores()));
+        Evento evento = eventos.save(nuevo);
         log.info("Evento publicado: id={} autor={}", evento.getId(), autor.getUsername());
         return EventoResumen.de(evento);
     }

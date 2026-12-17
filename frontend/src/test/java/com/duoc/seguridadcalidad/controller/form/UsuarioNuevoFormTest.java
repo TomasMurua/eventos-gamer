@@ -46,4 +46,19 @@ class UsuarioNuevoFormTest {
 
         assertThat(camposInvalidos(form)).containsExactlyInAnyOrder("username", "password");
     }
+
+    @Test
+    void elAdministradorPuedeCrearUnaEmpresaConNumerosEnElNombre() {
+        UsuarioNuevoForm form = new UsuarioNuevoForm();
+        form.setNombre("Tech 2000 S.A. & Cía");
+        form.setUsername("tech2000");
+        form.setEmail("contacto@tech.cl");
+        form.setPassword("Marcas2026xy");
+        form.setConfirmacion("Marcas2026xy");
+        form.setRol("EMPRESA");
+        assertThat(camposInvalidos(form)).isEmpty();
+        assertThat(form.paraApi()).containsEntry("rol", "EMPRESA").containsEntry("nombre", "Tech 2000 S.A. & Cía");
+        form.setNombre("<b>x</b>");
+        assertThat(camposInvalidos(form)).containsExactly("nombre");
+    }
 }

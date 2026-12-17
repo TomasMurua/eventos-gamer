@@ -33,4 +33,24 @@ class BannerRepositoryTest {
         assertThat(banners.findByActivoTrue()).extracting(Banner::getMarca)
                 .doesNotContain("NeonByte").hasSize(3).allMatch(m -> !m.isBlank());
     }
+
+    @Test
+    void lasMarcasDeUnaEmpresaDesactivadaDejanDeSalir() {
+        assertThat(banners.publicablesEnInicio()).extracting(Banner::getMarca)
+                .containsExactly("NeonByte", "Fibra Ultra", "Silla Pro Arena");
+        assertThat(banners.publicablesEnBusqueda()).extracting(Banner::getMarca)
+                .containsExactly("NeonByte", "NeonByte Audio", "Silla Pro Arena");
+        assertThat(banners.publicablesEnEventos()).extracting(Banner::getMarca)
+                .containsExactly("NeonByte", "NeonByte Audio", "Fibra Ultra");
+        assertThat(banners.presentesEn(6L)).extracting(Banner::getMarca).containsExactly("NeonByte", "NeonByte Audio");
+
+        // Un administrador desactiva la cuenta de la empresa: sus avisos salen de todas las secciones
+        jdbc.update("update usuarios set activo = false where username = 'neonbyte'");
+        assertThat(banners.publicablesEnBusqueda()).extracting(Banner::getMarca).containsExactly("Silla Pro Arena");
+        assertThat(banners.presentesEn(6L)).isEmpty();
+
+        // Lo mismo si le cambia el rol a USER
+        jdbc.update("update usuarios set activo = true, rol = 'USER' where username = 'neonbyte'");
+        assertThat(banners.publicablesEnEventos()).extracting(Banner::getMarca).containsExactly("Fibra Ultra");
+    }
 }

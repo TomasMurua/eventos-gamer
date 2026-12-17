@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -161,10 +162,16 @@ public class AuthController {
         Claims claims = claimsDelHeader(http);
         Optional<Usuario> usuario = usuarios.findByUsername(claims.getSubject()).filter(Usuario::isActivo);
         Optional<JwtService.TokenEmitido> nuevo = usuario.flatMap(u -> jwtService.renovar(claims, u));
-        if (nuevo.isEmpty() || !revocados.revocar(claims.getId(), claims.getExpiration().toInstant())) {
+        if (nuevo.isEmpty()) {
             log.warn("Renovacion de token rechazada: cuenta={} ip={}", claims.getSubject(), http.getRemoteAddr());
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new ErrorRespuesta(401, "La sesión expiró. Vuelve a ingresar."));
+            return sesionExpirada();
+        }
+        if (!revocados.marcarRenovado(claims.getId(), claims.getExpiration().toInstant())) {
+            // El mismo token se uso dos veces para renovar: alguien mas lo tiene. Se corta toda la sesion.
+            revocados.revocarSesion(jwtService.sesion(claims), finDeSesion(claims));
+            log.warn("Token reutilizado para renovar, se cierra la sesion: cuenta={} ip={}", claims.getSubject(),
+                    http.getRemoteAddr());
+            return sesionExpirada();
         }
         Usuario u = usuario.get();
         log.info("Token renovado: cuenta={} ip={}", u.getUsername(), http.getRemoteAddr());
@@ -172,13 +179,26 @@ public class AuthController {
                 u.getUsername(), u.getNombre(), u.getRol()));
     }
 
-    /** Privada: cierra la sesion. El token queda revocado hasta su expiracion aunque alguien lo haya copiado. */
+    /**
+     * Privada: cierra la sesion. El token y todos los que se renueven desde el mismo login quedan revocados, aunque
+     * alguien los haya copiado.
+     */
     @PostMapping("/salir")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void salir(HttpServletRequest http) {
         Claims claims = claimsDelHeader(http);
         revocados.revocar(claims.getId(), claims.getExpiration().toInstant());
+        revocados.revocarSesion(jwtService.sesion(claims), finDeSesion(claims));
         log.info("Sesion cerrada: cuenta={} ip={}", claims.getSubject(), http.getRemoteAddr());
+    }
+
+    private Instant finDeSesion(Claims claims) {
+        return jwtService.finDeSesion(claims).orElse(claims.getExpiration().toInstant());
+    }
+
+    private static ResponseEntity<ErrorRespuesta> sesionExpirada() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorRespuesta(401, "La sesión expiró. Vuelve a ingresar."));
     }
 
     /**

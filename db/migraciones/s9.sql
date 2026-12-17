@@ -68,31 +68,40 @@ CREATE TABLE IF NOT EXISTS marca_eventos (
     CONSTRAINT fk_marca_eventos_evento FOREIGN KEY (evento_id) REFERENCES eventos (id) ON DELETE CASCADE
 );
 
--- Datos de demostracion, solo si faltan. La cuenta neonbyte usa la misma clave que la cuenta de prueba ana.
+-- Datos de demostracion: se cargan una sola vez, la primera vez que corre la migracion (cuando todavia no existe la
+-- cuenta neonbyte). Si despues la empresa borra o cambia sus marcas, volver a correr el script no las recrea.
+-- La cuenta neonbyte usa la misma clave que la cuenta de prueba ana.
+SET @demo := (SELECT COUNT(*) = 0 FROM usuarios WHERE username = 'neonbyte');
+
 INSERT INTO usuarios (username, email, nombre, password_hash, rol, avatar)
 SELECT 'neonbyte', 'marketing@neonbyte.cl', 'NeonByte Chile', password_hash, 'EMPRESA', 'pixel'
-FROM usuarios WHERE username = 'ana'
-  AND NOT EXISTS (SELECT 1 FROM (SELECT username FROM usuarios) u WHERE u.username = 'neonbyte');
+FROM usuarios WHERE username = 'ana' AND @demo;
+SET @neonbyte := IF(@demo, (SELECT id FROM usuarios WHERE username = 'neonbyte'), NULL);
 
-UPDATE usuarios SET avatar = 'corona' WHERE username = 'ana' AND avatar = 'control';
-UPDATE usuarios SET avatar = 'nave' WHERE username = 'diego' AND avatar = 'control';
+UPDATE usuarios SET avatar = 'corona' WHERE username = 'ana' AND avatar = 'control' AND @demo;
+UPDATE usuarios SET avatar = 'nave' WHERE username = 'diego' AND avatar = 'control' AND @demo;
 
-UPDATE banners SET empresa_id = (SELECT id FROM usuarios WHERE username = 'neonbyte'),
-                   en_inicio = TRUE, en_busqueda = TRUE, en_eventos = TRUE, creado_en = '2026-12-01 10:00:00'
-WHERE marca = 'NeonByte' AND empresa_id IS NULL;
-UPDATE banners SET en_eventos = TRUE, creado_en = '2026-10-01 09:00:00' WHERE marca = 'Fibra Ultra' AND creado_en IS NULL;
-UPDATE banners SET en_busqueda = TRUE, creado_en = '2026-10-01 09:00:00' WHERE marca = 'Silla Pro Arena' AND creado_en IS NULL;
+-- El aviso NeonByte que ya existia (cargado por el equipo de LJCS) pasa a la cuenta de la empresa
+UPDATE banners SET empresa_id = @neonbyte, en_inicio = TRUE, en_busqueda = TRUE, en_eventos = TRUE,
+                   creado_en = '2026-12-01 10:00:00'
+WHERE marca = 'NeonByte' AND empresa_id IS NULL AND @neonbyte IS NOT NULL;
+UPDATE banners SET en_eventos = TRUE, creado_en = '2026-10-01 09:00:00'
+WHERE marca = 'Fibra Ultra' AND empresa_id IS NULL AND creado_en IS NULL AND @demo;
+UPDATE banners SET en_busqueda = TRUE, creado_en = '2026-10-01 09:00:00'
+WHERE marca = 'Silla Pro Arena' AND empresa_id IS NULL AND creado_en IS NULL AND @demo;
 
 INSERT INTO banners (marca, mensaje, rubro, empresa_id, en_inicio, en_busqueda, en_eventos, creado_en)
-SELECT 'NeonByte Audio', 'Audífonos para escuchar cada paso del rival', 'Audio', id, FALSE, TRUE, TRUE,
+SELECT 'NeonByte Audio', 'Audífonos para escuchar cada paso del rival', 'Audio', @neonbyte, FALSE, TRUE, TRUE,
        '2026-12-02 10:00:00'
-FROM usuarios WHERE username = 'neonbyte'
-  AND NOT EXISTS (SELECT 1 FROM (SELECT marca FROM banners) b WHERE b.marca = 'NeonByte Audio');
+FROM DUAL WHERE @neonbyte IS NOT NULL;
 
+-- Eventos en los que estaran las marcas de NeonByte (solo las de esta cuenta)
 INSERT IGNORE INTO marca_eventos (banner_id, evento_id)
-SELECT b.id, e.id FROM banners b, eventos e WHERE b.marca = 'NeonByte' AND e.id IN (6, 7, 10);
+SELECT b.id, e.id FROM banners b, eventos e
+WHERE b.empresa_id = @neonbyte AND b.marca = 'NeonByte' AND e.id IN (6, 7, 10);
 INSERT IGNORE INTO marca_eventos (banner_id, evento_id)
-SELECT b.id, e.id FROM banners b, eventos e WHERE b.marca = 'NeonByte Audio' AND e.id IN (6, 9);
+SELECT b.id, e.id FROM banners b, eventos e
+WHERE b.empresa_id = @neonbyte AND b.marca = 'NeonByte Audio' AND e.id IN (6, 9);
 
 -- Servicios y expositores de los eventos iniciales (solo los que todavia no tienen expositores)
 UPDATE eventos SET estacionamiento = TRUE, locomocion = TRUE, comida = TRUE, alojamiento = FALSE,

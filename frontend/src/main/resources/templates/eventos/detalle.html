@@ -108,6 +108,7 @@
 
                 <th:block th:unless="${#lists.isEmpty(evento.marcasPresentes())}">
                     <h3>Marcas presentes</h3>
+                    <p class="ayuda">Según lo informado por cada marca.</p>
                     <ul class="lista-simple">
                         <li th:each="m : ${evento.marcasPresentes()}">
                             <strong th:text="${m.marca()}">NeonByte</strong>

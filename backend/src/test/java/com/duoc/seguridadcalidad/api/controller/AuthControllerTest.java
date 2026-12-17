@@ -138,9 +138,10 @@ class AuthControllerTest {
     }
 
     @Test
-    void renuevaUnaSolaVezYRevocaElTokenAnterior() {
+    void renuevaYSiElMismoTokenSeReusaCortaLaSesion() {
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         String token = jwt.generar(ana);
+        var claims = jwt.validar(token).orElseThrow();
 
         ResponseEntity<?> r = controller.renovar(conToken(token));
 
@@ -148,9 +149,13 @@ class AuthControllerTest {
         LoginResponse nuevo = (LoginResponse) r.getBody();
         assertThat(nuevo.token()).isNotEqualTo(token);
         assertThat(nuevo.username()).isEqualTo("ana");
-        assertThat(revocados.revocado(jwt.validar(token).orElseThrow().getId())).isTrue();
-        // El mismo token no sirve para una segunda renovacion
+        var nuevosClaims = jwt.validar(nuevo.token()).orElseThrow();
+        assertThat(revocados.revocado(nuevosClaims.getId(), nuevosClaims.get("sid", String.class))).isFalse();
+
+        // Segunda renovacion con el mismo token: alguien mas lo tiene, se corta toda la sesion (tambien el nuevo)
         assertThat(controller.renovar(conToken(token)).getStatusCode().value()).isEqualTo(401);
+        assertThat(revocados.revocado(nuevosClaims.getId(), nuevosClaims.get("sid", String.class))).isTrue();
+        assertThat(revocados.revocado(claims.getId(), claims.get("sid", String.class))).isTrue();
     }
 
     @Test
@@ -160,20 +165,20 @@ class AuthControllerTest {
         when(usuarios.findByUsername("ana")).thenReturn(Optional.of(ana));
         assertThat(controller.renovar(conToken(token)).getStatusCode().value()).isEqualTo(401);
 
-        assertThatThrownBy(() -> controller.renovar(conToken(null)))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.renovar(conToken(null))).isInstanceOf(ResponseStatusException.class);
         MockHttpServletRequest basic = desde("6.6.6.6");
         basic.addHeader("Authorization", "Basic YW5h");
-        assertThatThrownBy(() -> controller.renovar(basic))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.renovar(basic)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> controller.salir(conToken("no-es-un-token")))
                 .isInstanceOf(ResponseStatusException.class);
     }
 
     @Test
-    void salirRevocaElToken() {
+    void salirRevocaElTokenYTodaLaSesion() {
         String token = jwt.generar(ana);
+        var claims = jwt.validar(token).orElseThrow();
         controller.salir(conToken(token));
-        assertThat(revocados.revocado(jwt.validar(token).orElseThrow().getId())).isTrue();
+        assertThat(revocados.revocado(claims.getId(), null)).isTrue();
+        assertThat(revocados.revocado("otro-token-de-la-misma-sesion", claims.get("sid", String.class))).isTrue();
     }
 }

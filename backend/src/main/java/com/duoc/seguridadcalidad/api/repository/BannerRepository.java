@@ -12,17 +12,27 @@ public interface BannerRepository extends JpaRepository<Banner, Long> {
 
     List<Banner> findByActivoTrue();
 
-    /** Marcas activas que eligieron la pagina de inicio. */
-    List<Banner> findByActivoTrueAndEnInicioTrueOrderByIdAsc();
+    /**
+     * Condicion para mostrar una marca en el sitio: activa, y si es de una empresa, que la cuenta siga activa y con rol
+     * EMPRESA (si un administrador la desactiva o le cambia el rol, sus avisos dejan de salir).
+     */
+    String PUBLICABLE = "b.activo = true and (b.empresa is null or (b.empresa.activo = true and b.empresa.rol = 'EMPRESA'))";
 
-    /** Marcas activas que eligieron la busqueda de eventos. */
-    List<Banner> findByActivoTrueAndEnBusquedaTrueOrderByIdAsc();
+    /** Marcas publicables que eligieron la pagina de inicio. */
+    @Query("select b from Banner b left join b.empresa where " + PUBLICABLE + " and b.enInicio = true order by b.id")
+    List<Banner> publicablesEnInicio();
 
-    /** Marcas activas que eligieron las paginas de detalle de los eventos. */
-    List<Banner> findByActivoTrueAndEnEventosTrueOrderByIdAsc();
+    /** Marcas publicables que eligieron la busqueda de eventos. */
+    @Query("select b from Banner b left join b.empresa where " + PUBLICABLE + " and b.enBusqueda = true order by b.id")
+    List<Banner> publicablesEnBusqueda();
 
-    /** Marcas activas que estaran presentes en un evento. */
-    @Query("select b from Banner b join b.eventos e where e.id = :eventoId and b.activo = true order by b.marca")
+    /** Marcas publicables que eligieron las paginas de detalle de los eventos. */
+    @Query("select b from Banner b left join b.empresa where " + PUBLICABLE + " and b.enEventos = true order by b.id")
+    List<Banner> publicablesEnEventos();
+
+    /** Marcas publicables que estaran presentes en un evento. */
+    @Query("select b from Banner b join b.eventos e left join b.empresa where e.id = :eventoId and " + PUBLICABLE
+            + " order by b.marca")
     List<Banner> presentesEn(@Param("eventoId") Long eventoId);
 
     /** Marcas de una empresa, con sus eventos en la misma consulta. */

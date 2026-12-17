@@ -58,7 +58,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     private void autenticar(Claims claims) {
-        if (revocados.revocado(claims.getId())) {
+        if (revocados.revocado(claims.getId(), jwtService.sesion(claims))) {
             log.warn("Token JWT revocado: cuenta={}", claims.getSubject());
             return;
         }

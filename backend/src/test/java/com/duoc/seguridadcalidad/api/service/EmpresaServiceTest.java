@@ -168,4 +168,24 @@ class EmpresaServiceTest {
                 new MarcaRequest("D", "Mensaje", "Rubro", true, false, false, false, null)))
                 .isInstanceOf(SolicitudInvalidaException.class);
     }
+
+    @Test
+    void soloEventosQueNoHanOcurridoSalvoLosQueYaTenia() {
+        esEmpresa();
+        Evento pasado = new Evento("Fest 2026", "Varios", "Convención", Modalidad.PRESENCIAL, "Chile", "Santiago",
+                LocalDateTime.now().minusDays(30), "Riesco", null, "Org", "R", "D", "Req", "Ins", null, null,
+                LocalDateTime.now().minusDays(60));
+        ReflectionTestUtils.setField(pasado, "id", 1L);
+        when(banners.countByEmpresaId(5L)).thenReturn(0L);
+        when(eventos.findAllById(Set.of(1L))).thenReturn(List.of(pasado));
+        assertThatThrownBy(() -> service.crear("neonbyte", marca("NeonByte", List.of(1L))))
+                .isInstanceOf(SolicitudInvalidaException.class).hasMessageContaining("todavía no ocurren");
+
+        // Si la marca ya estaba en ese evento, editar otro dato no la obliga a sacarlo
+        Banner propia = new Banner(neon, LocalDateTime.now());
+        propia.actualizar("NeonByte", "Mensaje", "Rubro", true, true, false, false, Set.of(pasado));
+        when(banners.findByIdAndEmpresaId(1L, 5L)).thenReturn(Optional.of(propia));
+        assertThat(service.actualizar("neonbyte", 1L, marca("NeonByte Pro", List.of(1L))).eventos()).hasSize(1);
+        verify(usuarios).bloquear(5L);
+    }
 }

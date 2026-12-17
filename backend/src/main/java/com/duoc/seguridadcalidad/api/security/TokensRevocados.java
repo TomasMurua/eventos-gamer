@@ -1,6 +1,7 @@
 package com.duoc.seguridadcalidad.api.security;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -8,14 +9,27 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Identificadores (jti) de los tokens que ya no sirven aunque su firma y su expiracion sigan vigentes: los de una
- * sesion cerrada y los que se cambiaron por uno nuevo al renovar. Cada jti se guarda solo hasta que su token expira
- * (30 minutos como maximo), despues el propio token deja de ser valido y la entrada se borra.
+ * Tokens que ya no sirven aunque su firma y su expiracion sigan vigentes.
+ * <ul>
+ *     <li>Por token (jti): el que se cambio por uno nuevo al renovar sigue sirviendo 30 segundos para las peticiones
+ *     que ya iban en camino, pero no se puede renovar de nuevo.</li>
+ *     <li>Por sesion (sid): al salir, o si alguien intenta renovar dos veces con el mismo token (señal de que lo
+ *     copiaron), se corta toda la cadena de tokens de esa sesion.</li>
+ * </ul>
+ * Cada entrada se guarda solo hasta que su token o su sesion expiran. Si el backend se reinicia la lista se pierde,
+ * pero {@link JwtService} tambien rechaza los tokens emitidos antes del arranque, asi que ninguno vuelve a servir.
  */
 @Component
 public class TokensRevocados {
 
-    private final Map<String, Instant> revocados = new ConcurrentHashMap<>();
+    /** Tiempo que el token anterior sigue sirviendo despues de renovarlo. */
+    static final Duration GRACIA = Duration.ofSeconds(30);
+
+    private record Entrada(Instant expira, Instant validoHasta) {
+    }
+
+    private final Map<String, Entrada> tokens = new ConcurrentHashMap<>();
+    private final Map<String, Instant> sesiones = new ConcurrentHashMap<>();
     private final Clock reloj;
 
     @Autowired
@@ -28,24 +42,44 @@ public class TokensRevocados {
     }
 
     /**
-     * Revoca el token hasta su expiracion. Devuelve false si ya estaba revocado: asi un mismo token no se puede
-     * renovar dos veces (si alguien lo copio, solo uno de los dos obtiene el token nuevo).
+     * Marca el token como ya renovado. Devuelve false si ya lo estaba: el mismo token se uso dos veces para renovar,
+     * y quien llama debe cortar la sesion completa.
      */
-    public boolean revocar(String jti, Instant expira) {
+    public boolean marcarRenovado(String jti, Instant expira) {
         limpiarVencidos();
-        return revocados.putIfAbsent(jti, expira) == null;
+        Instant ahora = reloj.instant();
+        return tokens.putIfAbsent(jti, new Entrada(expira, ahora.plus(GRACIA))) == null;
     }
 
-    public boolean revocado(String jti) {
-        return jti != null && revocados.containsKey(jti);
+    /** Revoca el token desde ya, sin gracia (por ejemplo al salir). */
+    public void revocar(String jti, Instant expira) {
+        limpiarVencidos();
+        tokens.put(jti, new Entrada(expira, reloj.instant()));
+    }
+
+    /** Revoca todos los tokens de una sesion hasta que la sesion termine. */
+    public void revocarSesion(String sid, Instant finSesion) {
+        if (sid != null) {
+            limpiarVencidos();
+            sesiones.put(sid, finSesion);
+        }
+    }
+
+    public boolean revocado(String jti, String sid) {
+        if (sid != null && sesiones.containsKey(sid)) {
+            return true;
+        }
+        Entrada e = jti == null ? null : tokens.get(jti);
+        return e != null && !reloj.instant().isBefore(e.validoHasta());
     }
 
     int cantidad() {
-        return revocados.size();
+        return tokens.size() + sesiones.size();
     }
 
     private void limpiarVencidos() {
         Instant ahora = reloj.instant();
-        revocados.values().removeIf(expira -> expira.isBefore(ahora));
+        tokens.values().removeIf(e -> e.expira().isBefore(ahora));
+        sesiones.values().removeIf(fin -> fin.isBefore(ahora));
     }
 }

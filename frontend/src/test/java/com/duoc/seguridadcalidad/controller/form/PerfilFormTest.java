@@ -43,4 +43,11 @@ class PerfilFormTest {
         assertThat(PerfilForm.AVATARES.keySet()).startsWith("control", "corona");
         assertThatThrownBy(() -> PerfilForm.AVATARES.put("otro", "Otro")).isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    void unaEmpresaConNumerosYSignosPuedeEditarSuPerfil() {
+        PerfilForm form = PerfilForm.de(new Usuario("tech", "t@tech.cl", "Tech 2000 S.A. & Cía", "EMPRESA", null,
+                "pixel", true, true));
+        assertThat(camposInvalidos(form)).isEmpty();
+    }
 }

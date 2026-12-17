@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 /** Cuenta que crea un administrador: mismas reglas que el registro, mas el rol (USER, ADMIN o EMPRESA). */
 public record NuevoUsuarioRequest(
         @NotBlank @Size(min = 2, max = 80)
-        @Pattern(regexp = "^[\\p{L} .'-]+$", message = "solo puede tener letras, espacios, puntos, apóstrofos y guiones")
+        @Pattern(regexp = Nombres.CUENTA, message = Nombres.MENSAJE_CUENTA)
         String nombre,
 
         @NotBlank @Size(min = 3, max = 40)

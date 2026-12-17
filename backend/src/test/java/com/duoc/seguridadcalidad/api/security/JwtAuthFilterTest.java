@@ -120,7 +120,7 @@ class JwtAuthFilterTest {
         Usuario ana = new Usuario("ana", "ana@correo.cl", "Ana", "hash", "USER");
         String token = jwt.generar(ana);
         var claims = jwt.validar(token).orElseThrow();
-        revocados.revocar(claims.getId(), claims.getExpiration().toInstant());
+        revocados.revocarSesion(claims.get(JwtService.SESION, String.class), claims.getExpiration().toInstant());
 
         assertThat(filtrar("Bearer " + token)).isNull();
         // Ni siquiera se consulta la base de datos

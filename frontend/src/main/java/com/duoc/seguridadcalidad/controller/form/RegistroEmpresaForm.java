@@ -9,7 +9,7 @@ public class RegistroEmpresaForm extends CuentaForm {
 
     @NotBlank(message = "Escribe el nombre de la empresa")
     @Size(min = 2, max = 80, message = "El nombre debe tener entre 2 y 80 caracteres")
-    @Pattern(regexp = "^[\\p{L}\\p{N} .,&'-]*$", message = "Usa letras, números, espacios y . , & ' -")
+    @Pattern(regexp = Nombres.CUENTA, message = Nombres.MENSAJE_CUENTA)
     private String nombre;
 
     @Override
