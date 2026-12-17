@@ -1,9 +1,11 @@
 # Los juegos como son (LJCS)
 
 Sitio que reune eventos de la comunidad gamer: torneos, convenciones, LAN parties, ferias retro,
-lanzamientos y transmisiones online. Los usuarios registrados publican sus eventos, les agregan fotos y videos,
-comentan, valoran y comparten eventos en el sitio y en redes sociales. Los administradores gestionan las cuentas
-y revisan los comentarios que retiene el filtro o que denuncian los usuarios.
+lanzamientos y transmisiones online. Los usuarios registrados publican sus eventos con sus servicios y expositores,
+les agregan fotos y videos, comentan, valoran y comparten eventos en el sitio y en redes sociales, y arman su perfil
+con avatar, juegos de interes y avisos. Las cuentas de empresa administran sus marcas: eligen en que secciones del
+sitio sale su publicidad y en que eventos van a estar. Los administradores gestionan las cuentas y revisan los
+comentarios que retiene el filtro o que denuncian los usuarios.
 
 Sitio publicado: https://ljcs-eventos.eastus2.cloudapp.azure.com/eventos
 
@@ -25,7 +27,7 @@ Internet ──HTTPS──> proxy (Caddy) ──> frontend (Spring Boot + Thymel
 |---|---|
 | `frontend/` | Paginas Thymeleaf, Spring Security con login contra la API del backend |
 | `backend/` | API REST con Spring Web, Spring Security, Spring Data JPA y JWT. Guarda las fotos y videos en un volumen propio |
-| `db/` | Scripts de creacion (`01_schema.sql`), datos (`02_datos.sql`) y usuario de la aplicacion (`03_usuario_app.sh`). `migraciones/s5.sql` actualiza una base de la semana 3 sin borrar datos |
+| `db/` | Scripts de creacion (`01_schema.sql`), datos (`02_datos.sql`) y usuario de la aplicacion (`03_usuario_app.sh`). `migraciones/` actualiza una base existente sin borrar datos (`s5.sql`, `s7.sql` y `s9.sql`) |
 | `proxy/` | Configuracion de Caddy: HTTPS con Let's Encrypt y enrutamiento |
 | `docker-compose.yml` | Los cuatro contenedores y sus redes |
 
@@ -47,20 +49,23 @@ Docker, y MySQL queda en otra red interna sin salida a Internet.
 
 | Ruta | Acceso | Descripcion |
 |---|---|---|
-| `/eventos` (tambien `/`) | Publica | Inicio: eventos recien publicados, populares y destacados, avisos de marcas y acceso al login |
-| `/eventos/buscar` | Publica | Busqueda por nombre, videojuego, categoria, pais o ciudad, rango de fechas y modalidad |
-| `/eventos/{id}` | Privada | Detalle: descripcion, videojuego, fecha y hora, ubicacion o enlace, organizador, requisitos, inscripcion, fotos y videos, valoracion, comentarios y opciones para compartir |
-| `/eventos/nuevo` | Privada | Publicar un evento |
+| `/eventos` (tambien `/`) | Publica | Inicio: proximos eventos, recien publicados, populares y destacados, muro de la comunidad y publicidad de las marcas que eligieron el inicio |
+| `/eventos/buscar` | Publica | Busqueda por nombre, videojuego, categoria, pais o ciudad, rango de fechas y modalidad, con la publicidad de la seccion de busqueda |
+| `/eventos/{id}` | Privada | Detalle: descripcion, videojuego, fecha y hora, ubicacion o enlace, organizador, servicios disponibles (estacionamiento, locomocion, comida, alojamiento), principales expositores, marcas presentes, requisitos, inscripcion, fotos y videos, valoracion, comentarios y opciones para compartir |
+| `/eventos/nuevo` | Privada | Publicar un evento con sus servicios y expositores |
 | `/eventos/mios` | Privada | Eventos publicados por el usuario |
 | `/eventos/{id}/medios` | Privada, solo el autor del evento o ADMIN | Subir una foto (JPG, PNG o WebP, hasta 5 MB) o un video (MP4 o WebM, hasta 7 MB) |
 | `/eventos/{id}/comentarios` | Privada | Comentar. Un comentario con posibles insultos, amenazas o datos personales queda en revision y solo lo ve su autor. Cada usuario puede borrar sus comentarios publicados que no tengan denuncias; ADMIN puede borrar cualquiera |
 | `/eventos/{id}/comentarios/{c}/denunciar` | Privada | Denunciar un comentario ajeno por ofensivo, ilegal, spam u otro motivo. Cada usuario lo denuncia una sola vez |
 | `/eventos/{id}/valoracion` | Privada | Valorar de 1 a 5 (una valoracion por usuario, se puede cambiar) |
 | `/eventos/{id}/compartir` | Privada | Compartir en el muro de la comunidad. El detalle tambien trae enlaces para WhatsApp, X, Facebook, LinkedIn y Telegram |
-| `/perfil` | Privada | Datos del usuario que inicio sesion |
+| `/perfil` | Privada | Perfil: avatar, nombre, juegos de interes, opciones de aviso y avisos (proximos eventos de sus juegos y comentarios nuevos en sus eventos) |
+| `/perfil/editar` | Privada | Cambiar nombre, juegos de interes, avatar (de una lista del sitio) y opciones de aviso |
+| `/empresa/marcas` | Solo EMPRESA | Crear, editar, pausar y borrar las marcas de la empresa, con sus secciones del sitio y los eventos donde estara |
 | `/admin/usuarios` | Solo ADMIN | Buscar y crear cuentas, cambiar nombre, correo y rol, activarlas o desactivarlas y asignarles una clave nueva |
 | `/admin/comentarios` | Solo ADMIN | Cola de moderacion con los comentarios en revision, los denunciados y los rechazados. Desde ahi se aprueban, rechazan o eliminan |
 | `/registro` | Publica | Crear una cuenta (nombre completo, usuario, correo y contrasena) |
+| `/registro/empresa` | Publica | Crear una cuenta de empresa (rol EMPRESA) |
 | `/login` | Publica | Inicio de sesion |
 
 ### API del backend
@@ -68,7 +73,11 @@ Docker, y MySQL queda en otra red interna sin salida a Internet.
 | Metodo y ruta | Acceso | Descripcion |
 |---|---|---|
 | `POST /api/auth/login` | Publica | Recibe `{"username","password"}` y devuelve un token JWT valido por 30 minutos |
+| `POST /api/auth/renovar` | JWT | Cambia el token por uno nuevo de la misma sesion (hasta 12 horas desde el login). El anterior sirve 30 segundos mas y no se puede renovar otra vez: si se reusa, se corta la sesion completa |
+| `POST /api/auth/salir` | JWT | Revoca el token y todos los de su sesion |
 | `POST /api/auth/registro` | Publica | Crea una cuenta con rol USER. Maximo 5 cuentas creadas por IP (o red /64 en IPv6) cada hora |
+| `POST /api/auth/registro-empresa` | Publica | Crea una cuenta con rol EMPRESA, con el mismo limite por IP |
+| `GET /api/publicidad?seccion=` | Publica | Marcas que eligieron la seccion `INICIO`, `BUSQUEDA` o `EVENTOS` |
 | `GET /api/portada` | Publica | Datos de la pagina de inicio, incluido el muro de la comunidad |
 | `GET /api/eventos` | Publica | Busqueda con los filtros `nombre`, `videojuego`, `categoria`, `lugar`, `desde`, `hasta`, `modalidad` |
 | `GET /api/eventos/filtros` | Publica | Valores disponibles para los filtros |
@@ -82,7 +91,10 @@ Docker, y MySQL queda en otra red interna sin salida a Internet.
 | `DELETE /api/eventos/{id}/comentarios/{comentario}` | JWT, autor del comentario o ADMIN | Borra un comentario |
 | `PUT /api/eventos/{id}/valoracion` | JWT | Guarda la valoracion del usuario (1 a 5) |
 | `POST /api/eventos/{id}/compartidos` | JWT | Comparte el evento en el muro de la comunidad |
-| `GET /api/usuarios/me` | JWT | Usuario dueno del token |
+| `GET /api/usuarios/me` | JWT | Perfil del usuario dueno del token |
+| `PUT /api/usuarios/me` | JWT | Cambia nombre, juegos de interes, avatar y opciones de aviso (no el usuario, el correo ni el rol) |
+| `GET /api/usuarios/me/avisos` | JWT | Avisos segun las opciones del perfil |
+| `GET, POST /api/empresa/marcas` y `GET, PUT, DELETE /api/empresa/marcas/{id}` | JWT con rol EMPRESA | Marcas de la empresa del token. La marca de otra empresa responde 404 |
 | `GET /api/admin/usuarios` | JWT con rol ADMIN | Listado de usuarios |
 
 Las rutas privadas reciben el token en el header `Authorization: Bearer <token>`.
@@ -93,6 +105,7 @@ Las rutas privadas reciben el token en el header `Authorization: Bearer <token>`
 |---|---|---|---|
 | `ana` | `ana@eventosgamer.cl` | `Gamer2026!` | USER |
 | `diego` | `diego@eventosgamer.cl` | `Gamer2026!` | USER |
+| `neonbyte` | `marketing@neonbyte.cl` | `Gamer2026!` | EMPRESA |
 | `admin` | `admin@eventosgamer.cl` | se define con `APP_PASSWORD_ADMIN` | ADMIN |
 | `llam` | `llam@eventosgamer.cl` | se define con `APP_PASSWORD_LLAM` (opcional) | ADMIN |
 
@@ -105,13 +118,13 @@ La tabla agrupa las medidas segun la categoria del OWASP Top 10 2021 que cubren.
 
 | Categoria | Medidas |
 |---|---|
-| A01 Control de acceso roto | Rutas publicas y privadas definidas en `SecurityFilterChain` (frontend) y por API (backend); rol ADMIN para `/admin/**`; cada sesion web guarda su propio token JWT; el backend vuelve a leer el usuario y su rol desde la base de datos en cada peticion; solo el autor del evento (o ADMIN) sube o borra fotos y videos, y solo el autor de un comentario (o ADMIN) lo borra; el autor de un evento sale del token, nunca del formulario; usuario de MySQL con permisos minimos (no puede borrar eventos ni usuarios) |
+| A01 Control de acceso roto | Rutas publicas y privadas definidas en `SecurityFilterChain` (frontend) y por API (backend); rol ADMIN para `/admin/**` y rol EMPRESA para `/empresa/**`; cada empresa ve y cambia solo sus marcas (la de otra responde 404); el perfil no permite cambiar el usuario, el correo ni el rol; cada sesion web guarda su propio token JWT; el backend vuelve a leer el usuario y su rol desde la base de datos en cada peticion; solo el autor del evento (o ADMIN) sube o borra fotos y videos, y solo el autor de un comentario (o ADMIN) lo borra; el autor de un evento sale del token, nunca del formulario; usuario de MySQL con permisos minimos (no puede borrar eventos ni usuarios) |
 | A02 Fallas criptograficas | HTTPS con certificado de Let's Encrypt y HSTS; contrasenas con BCrypt; secreto JWT de al menos 256 bits leido desde el entorno, y la API no arranca sin el; cookie de sesion `Secure`, `HttpOnly` y `SameSite=Lax` |
 | A03 Inyeccion | Consultas con JPA Criteria y parametros, nunca concatenando SQL; Thymeleaf escapa todo lo que imprime, incluidos comentarios y mensajes del muro; los enlaces de eventos online deben ser `https://`, asi no se puede guardar un `javascript:`; validacion de largo y formato en frontend y backend; Content-Security-Policy sin scripts externos |
 | A04 Diseno inseguro | El filtro de comentarios solo retiene, nunca borra, y un administrador decide; un comentario se oculta solo con denuncias de tres cuentas activas que tengan al menos un dia; la edicion de cuentas lleva un numero de version, asi un administrador no pisa el cambio que otro guardo antes, y siempre queda al menos un administrador activo; separacion en capas, el backend y la base de datos no se exponen; detalle de eventos solo con token; las fotos y videos se reconocen por su firma (primeros bytes) y no por la extension, se guardan fuera del codigo con un nombre aleatorio, se sirven con `X-Content-Type-Options: nosniff` y sin cache; limites contra abuso: 5 cuentas nuevas por IP cada hora, 5 comentarios por minuto, 10 eventos al dia, 12 archivos por evento, 100 MB de archivos por usuario y un compartido por evento y usuario; cuerpo maximo de 9 MB para subir archivos y 1 MB para el resto (Caddy), `/tmp` de 64 MB y 512 MB de memoria por contenedor |
 | A05 Configuracion incorrecta | Sin modo debug ni usuario por defecto de Spring; paginas de error sin stack traces; cabeceras CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy y Permissions-Policy; contenedores sin root, de solo lectura y sin capacidades extra; sin claves en el codigo |
 | A06 Componentes vulnerables | Spring Boot 4.1.2 y `mysql-connector-j` 26.10.0, sin CVE conocidos segun OWASP Dependency-Check, que se ejecuta con `mvn verify` y falla si aparece una vulnerabilidad con CVSS 9 o mas; imagenes base oficiales |
-| A07 Fallas de autenticacion | Mismo mensaje para usuario inexistente o clave incorrecta; bloqueo de 15 minutos tras 5 fallos de una cuenta desde la misma IP o 20 fallos desde una IP, sin dejar fuera al dueno de la cuenta que entra desde otra red; tokens de 30 minutos con emisor verificado; cuentas inactivas no pueden ingresar; al cambiar o desactivar una cuenta sus tokens anteriores dejan de servir |
+| A07 Fallas de autenticacion | Mismo mensaje para usuario inexistente o clave incorrecta; bloqueo de 15 minutos tras 5 fallos de una cuenta desde la misma IP o 20 fallos desde una IP, sin dejar fuera al dueno de la cuenta que entra desde otra red; tokens de 30 minutos con emisor verificado que se renuevan mientras la sesion esta activa (maximo 12 horas); el token nunca llega al navegador; al salir se revoca la sesion completa y reusar un token ya renovado corta la sesion; un reinicio de la API invalida todos los tokens; cuentas inactivas no pueden ingresar; al cambiar o desactivar una cuenta sus tokens anteriores dejan de servir |
 | A08 Integridad de software y datos | Tokens firmados con HS256 y algoritmo fijo; dependencias desde Maven Central con el wrapper versionado |
 | A09 Registro y monitoreo | Registro de logins exitosos y fallidos, bloqueos, tokens invalidos y accesos denegados, sin contrasenas ni tokens y con los textos del usuario saneados antes de escribirlos |
 | A10 SSRF | El servidor no descarga URLs que entregue el usuario; el backend solo es alcanzable desde la red interna |
@@ -133,7 +146,12 @@ La tabla agrupa las medidas segun la categoria del OWASP Top 10 2021 que cubren.
 - La API mide la antiguedad de una cuenta cuando cuenta las denuncias, no cuando se hacen. Un comentario que un
   administrador ya aprobo no se vuelve a ocultar con denuncias nuevas, que igual aparecen en la vista de
   denunciados.
-- Si un administrador cambia la clave de `admin`, `ana`, `diego` o `llam` desde el panel, la API deja de
+- Los tokens revocados se guardan en memoria. Si la API se reinicia, en vez de perder esa lista rechaza todos los
+  tokens emitidos antes del arranque: las sesiones abiertas tienen que volver a ingresar.
+- Las "marcas presentes" de un evento las declara cada empresa; el sitio lo indica junto a la lista. Solo se pueden
+  elegir eventos que todavia no ocurren, y si un administrador desactiva la cuenta de la empresa, sus marcas dejan de
+  mostrarse.
+- Si un administrador cambia la clave de `admin`, `ana`, `diego`, `neonbyte` o `llam` desde el panel, la API deja de
   reponerla desde las variables de entorno. Para volver a la del entorno se ejecuta
   `UPDATE usuarios SET clave_cambiada_en = NULL WHERE username = 'admin';` y se reinicia la API.
 
@@ -175,7 +193,8 @@ cd frontend && ./mvnw verify
 - **Backend.** Los servicios, filtros y utilidades se prueban con Mockito. Las pruebas de integracion usan
   MockMvc y una base H2 que carga los mismos scripts de `db/`. Cubren el login y el bloqueo por intentos, los
   permisos por rol, la busqueda con un intento de inyeccion SQL, el registro, los eventos, las fotos y videos,
-  los comentarios, el filtro, las denuncias, la cola de moderacion y el panel de cuentas.
+  los comentarios, el filtro, las denuncias, la cola de moderacion, el panel de cuentas, las marcas de cada empresa,
+  el perfil y la renovacion y revocacion del token.
 - **Frontend.** El cliente del backend se prueba con `MockRestServiceServer`. Los controladores se prueban con
   `@WebMvcTest` y la misma cadena de seguridad de la aplicacion, para revisar rutas publicas y privadas, el rol
   ADMIN, CSRF, la validacion de formularios, los errores de la API, el escape de textos y que la contrasena nunca
@@ -204,6 +223,7 @@ docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < db/mig
 ```
 
 La version de las semanas 6 a 8 (panel de cuentas, moderacion y denuncias) se actualiza igual con
-`db/migraciones/s7.sql`, antes de levantar las imagenes nuevas.
+`db/migraciones/s7.sql`, antes de levantar las imagenes nuevas. La de la semana 9 (cuentas de empresa y marcas, perfil
+con avatar y avisos, servicios y expositores) usa `db/migraciones/s9.sql`.
 
 En la red de Azure solo estan abiertos el 80 y el 443. SSH acepta conexiones desde una sola IP.

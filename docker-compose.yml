@@ -21,7 +21,7 @@ services:
 
   backend:
     build: ./backend
-    image: ljcs-backend:s8
+    image: ljcs-backend:s9
     environment:
       DB_HOST: db
       DB_USER: ljcs_app
@@ -49,7 +49,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: ljcs-frontend:s8
+    image: ljcs-frontend:s9
     environment:
       BACKEND_URL: http://backend:8081
       JAVA_TOOL_OPTIONS: "-Xmx160m -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m -Duser.timezone=America/Santiago"
