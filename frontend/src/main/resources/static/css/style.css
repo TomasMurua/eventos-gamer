@@ -899,7 +899,9 @@ legend + * { clear: both; }
 .busqueda-admin-linea input { flex: 1 1 16rem; width: auto; }
 
 .tabla-admin td { vertical-align: middle; }
-.tabla-admin .celda-acciones { white-space: nowrap; display: flex; gap: 1rem; align-items: center; }
+/* La celda sigue siendo de tabla (con display:flex los bordes de la fila quedan desalineados) */
+.tabla-admin .celda-acciones { white-space: nowrap; }
+.tabla-admin .celda-acciones > * + * { margin-left: 1rem; }
 .fila-inactiva td { color: var(--tinta); background: var(--papel); }
 .fila-inactiva td:first-child strong { text-decoration: line-through; }
 
