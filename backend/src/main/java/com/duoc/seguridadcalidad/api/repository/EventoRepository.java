@@ -13,7 +13,8 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 
     List<Evento> findAllByOrderByPublicadoEnDesc(Pageable pageable);
 
-    List<Evento> findAllByOrderByPopularidadDesc(Pageable pageable);
+    /** Eventos que todavia no ocurren, del mas popular al menos popular. */
+    List<Evento> findByFechaHoraAfterOrderByPopularidadDesc(LocalDateTime desde, Pageable pageable);
 
     List<Evento> findByDestacadoTrueOrderByFechaHoraAsc();
 

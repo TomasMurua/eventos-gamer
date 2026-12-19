@@ -187,7 +187,7 @@ class EventoServiceTest {
     @Test
     void portadaYFiltrosUsanLosRepositorios() {
         when(eventos.findAllByOrderByPublicadoEnDesc(any())).thenReturn(List.of());
-        when(eventos.findAllByOrderByPopularidadDesc(any())).thenReturn(List.of());
+        when(eventos.findByFechaHoraAfterOrderByPopularidadDesc(any(), any())).thenReturn(List.of());
         when(eventos.findByDestacadoTrueOrderByFechaHoraAsc()).thenReturn(List.of());
         when(banners.publicablesEnInicio()).thenReturn(List.of());
         when(eventos.findByFechaHoraAfterOrderByFechaHoraAsc(any(), any())).thenReturn(List.of());

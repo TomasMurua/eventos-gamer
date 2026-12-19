@@ -8,6 +8,7 @@ import com.duoc.seguridadcalidad.api.model.Evento;
 import com.duoc.seguridadcalidad.api.model.Modalidad;
 import com.duoc.seguridadcalidad.api.service.EventoService;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,10 @@ class EventoRepositoryTest {
     void listadosDeLaPortada() {
         List<Evento> recientes = eventos.findAllByOrderByPublicadoEnDesc(PageRequest.of(0, 4));
         assertThat(recientes).hasSize(4).isSortedAccordingTo(Comparator.comparing(Evento::getPublicadoEn).reversed());
-        assertThat(eventos.findAllByOrderByPopularidadDesc(PageRequest.of(0, 4)))
+        // Fecha fija para que la prueba no dependa del dia: los datos de ejemplo tienen eventos antes y despues de ella
+        LocalDateTime corte = LocalDateTime.of(2026, 12, 1, 0, 0);
+        assertThat(eventos.findByFechaHoraAfterOrderByPopularidadDesc(corte, PageRequest.of(0, 4)))
+                .isNotEmpty().allMatch(e -> e.getFechaHora().isAfter(corte))
                 .isSortedAccordingTo(Comparator.comparing(Evento::getPopularidad).reversed());
         assertThat(eventos.findByDestacadoTrueOrderByFechaHoraAsc()).isNotEmpty().allMatch(Evento::isDestacado)
                 .isSortedAccordingTo(Comparator.comparing(Evento::getFechaHora));

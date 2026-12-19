@@ -72,14 +72,17 @@ public class EventoService {
         this.limites = limites;
     }
 
+    /** Los populares son solo eventos que todavia no ocurren: el primero sale en el inicio como "El mas esperado". */
     public Portada portada() {
+        LocalDateTime ahora = LocalDateTime.now();
         return new Portada(
                 eventos.findAllByOrderByPublicadoEnDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
-                eventos.findAllByOrderByPopularidadDesc(PageRequest.of(0, 4)).stream().map(EventoResumen::de).toList(),
+                eventos.findByFechaHoraAfterOrderByPopularidadDesc(ahora, PageRequest.of(0, 4)).stream()
+                        .map(EventoResumen::de).toList(),
                 eventos.findByDestacadoTrueOrderByFechaHoraAsc().stream().map(EventoResumen::de).toList(),
                 banners.publicablesEnInicio().stream().map(BannerDto::de).toList(),
                 comunidad.muro(),
-                eventos.findByFechaHoraAfterOrderByFechaHoraAsc(LocalDateTime.now(), PageRequest.of(0, PROXIMOS))
+                eventos.findByFechaHoraAfterOrderByFechaHoraAsc(ahora, PageRequest.of(0, PROXIMOS))
                         .stream().map(EventoResumen::de).toList());
     }
 
