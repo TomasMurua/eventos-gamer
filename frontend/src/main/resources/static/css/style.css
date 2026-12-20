@@ -262,9 +262,12 @@ a:hover { text-decoration-color: var(--rosa); }
     display: grid;
     font-family: var(--display);
     font-weight: 900;
-    font-size: clamp(6rem, 22vw, 10.5rem);
+    /* En una sola linea: a 7.5rem cabe hasta la fecha mas ancha ("28 sept") en el ancho del afiche. El margen de
+       abajo deja espacio a las letras que bajan de la linea (jun, jul, sept) */
+    font-size: clamp(6rem, 22vw, 7.5rem);
     line-height: .8;
-    padding-block: .25rem .5rem;
+    white-space: nowrap;
+    padding-block: .25rem .2em;
 }
 
 .afiche-fecha > span { grid-area: 1 / 1; }
